@@ -705,6 +705,35 @@ and debugged by AI agents lets a very small team ship a large, reliable app in a
 
 **[Get Fuusio on Google Play →](https://play.google.com/store/apps/details?id=org.fuusio.app)**
 
+## Also built with Kide: Block Theory
+
+[![Get it on Google Play](https://img.shields.io/badge/Google_Play-Block_Theory-414141?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=org.fuusio.kolo)
+
+**[Block Theory](https://play.google.com/store/apps/details?id=org.fuusio.kolo)** is the second
+app developed on Kide and published on Google Play. It is a collection of ten original puzzle
+games — String Theory, Fuusio, PXL8, Annihilation, Sort Algorithm, Space Ranger, BLOX, Fold,
+Echo and Impulse — with 1,000 handcrafted puzzles between them, a Daily Mix of three puzzles a
+day, and no ads, in-app purchases, or data collection.
+
+Where Fuusio shows Kide carrying a large utility app, Block Theory shows the same architecture
+in a very different kind of product: a Kotlin Multiplatform game collection whose shared module
+targets Android, iOS, and desktop.
+
+*   **One contract per game.** Each of the ten games is a `ScreenNavKey`, a
+    `PresentationProcessor`, and a Compose screen with its own `ViewState`, intents, and side
+    effects. Moves, undo, hints, and autoplay are all plain intents reduced deterministically,
+    which makes every game rule testable without a UI.
+*   **Features that assemble themselves.** The games, the home screen, the menu, the guides,
+    and the About page are separate Kide `Feature`s that register their own Koin modules and
+    nav keys, so a new game is added without touching a central navigation graph.
+*   **Clean Architecture throughout.** Progress, settings, and the Daily Mix reach the
+    processors as `UseCaseFunction`s from `kide-clean-architecture`, keeping game logic, storage,
+    and UI independently replaceable across platforms.
+
+Block Theory is built on `kide`, `kide-navigation`, `kide-clean-architecture`, and `kide-koin`.
+
+**[Get Block Theory on Google Play →](https://play.google.com/store/apps/details?id=org.fuusio.kolo)**
+
 ## License
 
 The Kide library is licensed under the [Apache License, Version 2.0](https://opensource.org/license/apache-2-0).
