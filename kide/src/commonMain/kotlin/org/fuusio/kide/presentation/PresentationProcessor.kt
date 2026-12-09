@@ -193,6 +193,11 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
         }
     }
 
+    private val activeInterceptors: List<KideInterceptor<I, S, E>> = run {
+        val hooked = KideHooks.notifyCreated(this)
+        if (hooked.isEmpty()) interceptors else interceptors + hooked
+    }
+
     init {
         processorScope.launch {
             for (intent in intents) {
@@ -201,14 +206,14 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
                 // in — which is the order that actually happened — and never reports an intent
                 // that the processor went on to discard.
                 val context = TraceContext(correlationId = nextCorrelationId++)
-                interceptors.forEach { it.onIntent(intent, context) }
+                activeInterceptors.forEach { it.onIntent(intent, context) }
                 try {
                     // Installed for the whole of this intent's processing, so that anything the
                     // work goes on to do — including across a withContext — carries it.
                     withContext(context) {
                         this@PresentationProcessor.logD { "Processing intent: $intent" }
                         val action = map(intent)
-                        interceptors.forEach { it.onActionMapped(intent, action, context) }
+                        activeInterceptors.forEach { it.onActionMapped(intent, action, context) }
                         when {
                             action == null ->
                                 this@PresentationProcessor.logD { "Intent mapped to null action (no-op)" }
@@ -331,7 +336,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
      */
     private fun handleError(throwable: Throwable, intent: I, context: TraceContext?) {
         logE(throwable) { "Error while processing intent: $intent" }
-        interceptors.forEach { it.onError(throwable, intent, context) }
+        activeInterceptors.forEach { it.onError(throwable, intent, context) }
         onError(throwable, intent)
     }
 
@@ -369,7 +374,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
             if (_states.compareAndSet(currentState, newState)) {
                 if (newState != currentState) {
                     logD { "State updated: $newState" }
-                    interceptors.forEach { it.onStateChanged(currentState, newState, context) }
+                    activeInterceptors.forEach { it.onStateChanged(currentState, newState, context) }
                 }
                 return
             }
@@ -377,7 +382,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
     }
 
     private suspend fun execute(action: Action<S, E>, context: TraceContext?) {
-        interceptors.forEach { it.onActionExecuting(action, context) }
+        activeInterceptors.forEach { it.onActionExecuting(action, context) }
         when (action) {
             is AsyncAction -> {
                 logD { "Executing AsyncAction${action.cancellationKeyOrNull?.let { " (key: $it)" } ?: ""}" }
@@ -402,7 +407,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
     private fun sendSideEffect(effect: E, context: TraceContext?) {
         if (sideEffectChannel.trySend(effect).isSuccess) {
             logD { "Sent SideEffect: $effect" }
-            interceptors.forEach { it.onSideEffect(effect, context) }
+            activeInterceptors.forEach { it.onSideEffect(effect, context) }
         } else {
             // Only reachable once the processor is closed. Reporting the effect anyway
             // would put a delivery in the trace that never happened.
@@ -666,6 +671,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
         intents.close()
         sideEffectChannel.close()
         processorScope.cancel()
+        KideHooks.notifyClosed(this)
     }
 }
 

@@ -54,6 +54,11 @@ public abstract class AbstractUseCaseProcessor<S : State, I : UseCaseIntent<S>>(
 
     private val _stateFlow = MutableStateFlow(initialState)
 
+    private val activeInterceptors: List<UseCaseInterceptor<S, I>> = run {
+        val hooked = UseCaseHooks.notifyCreated(this)
+        if (hooked.isEmpty()) interceptors else interceptors + hooked
+    }
+
     /**
      * The current domain state.
      */
@@ -74,7 +79,7 @@ public abstract class AbstractUseCaseProcessor<S : State, I : UseCaseIntent<S>>(
     public override suspend fun dispatch(intent: I) {
         logD { "Dispatched use case intent ${intent::class.simpleName}" }
         val context = currentTraceContext()
-        interceptors.forEach { it.onIntent(intent, context) }
+        activeInterceptors.forEach { it.onIntent(intent, context) }
         try {
             map(intent)
         } catch (exception: CancellationException) {
@@ -82,7 +87,7 @@ public abstract class AbstractUseCaseProcessor<S : State, I : UseCaseIntent<S>>(
         } catch (throwable: Throwable) {
             // Reported, not handled: the caller — normally an AsyncAction — still needs to see
             // this, and its own guard will attribute it to the originating ViewIntent.
-            interceptors.forEach { it.onError(throwable, intent, context) }
+            activeInterceptors.forEach { it.onError(throwable, intent, context) }
             throw throwable
         }
     }
@@ -141,7 +146,7 @@ public abstract class AbstractUseCaseProcessor<S : State, I : UseCaseIntent<S>>(
                 if (newState != currentState) {
                     logD { "State updated: $newState" }
                     val context = currentTraceContext()
-                    interceptors.forEach { it.onStateChanged(currentState, newState, context) }
+                    activeInterceptors.forEach { it.onStateChanged(currentState, newState, context) }
                 }
                 return
             }

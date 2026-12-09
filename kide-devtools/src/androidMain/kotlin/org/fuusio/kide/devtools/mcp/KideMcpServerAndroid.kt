@@ -38,7 +38,28 @@ import org.fuusio.kide.log.KideLog
  * @return `true` if the port is listening, `false` if the application is not debuggable or
  * the port could not be bound.
  */
-public fun KideMcpServer.start(context: Context, port: Int = 8765): Boolean {
+public fun KideMcpServer.start(context: Context, port: Int = 8765): Boolean =
+    start(context = context, port = port, autoAttach = true)
+
+/**
+ * Starts the Kide agent port only when the application is **debuggable**, with explicit
+ * control over whether automatic processor instrumentation ([org.fuusio.kide.devtools.KideDebug.install])
+ * is enabled.
+ *
+ * Pass `autoAttach = false` to disable automatic hooking even in debug builds and rely only on
+ * explicit `KideDebug.attach(...)` calls.
+ *
+ * @param context Android application or component [Context] used to verify `FLAG_DEBUGGABLE`.
+ * @param port Loopback TCP port to listen on.
+ * @param autoAttach Whether to automatically install `KideDebug` processor hooks.
+ * @return `true` if the port is listening, `false` if the application is not debuggable or
+ * the port could not be bound.
+ */
+public fun KideMcpServer.start(
+    context: Context,
+    port: Int = 8765,
+    autoAttach: Boolean,
+): Boolean {
     val isDebuggable =
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     if (!isDebuggable) {
@@ -48,5 +69,5 @@ public fun KideMcpServer.start(context: Context, port: Int = 8765): Boolean {
         }
         return false
     }
-    return start(port)
+    return start(port = port, autoAttach = autoAttach)
 }

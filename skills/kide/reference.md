@@ -163,14 +163,31 @@ small (Android transaction limits) — persist inputs, not result lists.
   `toJson(limit)`, `clear()` delegate.
 - `UseCaseFlightRecorder<S, I>(buffer)` (module `kide-clean-architecture-devtools`) — the
   domain-layer counterpart. Pass the *same* buffer to get one merged trace.
+- `KideHooks` / `ProcessorLifecycleHook` / `ExcludeFromHooks` (module `kide`) — process-level
+  lifecycle hooks (`register`, `unregister`, `clear`, `isEmpty`) consulted on every
+  `PresentationProcessor` construction and `close()`. Processors implementing
+  `ExcludeFromHooks` bypass global hooks. `UseCaseHooks` / `UseCaseLifecycleHook`
+  (module `kide-clean-architecture`) is the domain-layer counterpart.
+- `KideDebug.install(sharedBuffer = null, capacity = 500, maxClosedHandles = 16, nameProvider = ::defaultProcessorName, filter = { true })`
+  — installs a `ProcessorLifecycleHook` that auto-attaches a `FlightRecorder` to every
+  matching `PresentationProcessor`, resolves its concrete `ViewIntent` type on JVM/Android,
+  disambiguates live name collisions (`#2`, `#3`), and bounds retained closed handles.
+  `KideDebug.uninstall()` disables auto-hooking; `KideDebug.isInstalled` reports state.
+- `UseCaseDebug.install(buffer, filter = { true })` / `uninstall()` / `isInstalled`
+  (module `kide-clean-architecture-devtools`) — auto-attaches a `UseCaseFlightRecorder(buffer)`
+  to every matching `AbstractUseCaseProcessor`.
 - `KideDebug.attach(name, processor, recorder)` — `inline`/`reified`, so the handle records the
-  intent type and rejects a wrongly typed injection. `detach(name)`, `handle(name)`,
-  `handles()`. `DebugHandle`: `currentState()`, `isClosed`, `intentClassName`, `dispatch`.
-- `KideMcpServer.start(port = 8765): Boolean` (JVM) / `start(context, port): Boolean`
-  (Android; refuses unless debuggable). Never throws — `false` means the port could not be
-  bound and the app runs on without an agent port. Loopback-only; debug builds only. MCP tools:
-  `kide_list_processors`, `kide_get_state`, `kide_get_trace`, `kide_clear_trace`,
-  `kide_dispatch_intent(processor, intent_class, intent_json)`,
+  intent type and rejects a wrongly typed injection; replaces any auto-attached handle for the
+  same processor instance. `detach(name)`, `handle(name)`, `handles()`. `DebugHandle`:
+  `currentState()`, `isClosed`, `intentClassName`, `dispatch`.
+- `KideMcpServer.start(port = 8765): Boolean` / `start(port = 8765, autoAttach: Boolean): Boolean`
+  (JVM) and `start(context, port = 8765): Boolean` / `start(context, port = 8765, autoAttach: Boolean): Boolean`
+  (Android; refuses unless debuggable). Defaults to `autoAttach = true` (calling
+  `KideDebug.install()` unless already installed, and uninstalling on `stop()`); pass
+  `autoAttach = false` to disable automatic hooking in debug builds. Never throws — `false`
+  means the port could not be bound and the app runs on without an agent port. Loopback-only;
+  debug builds only. MCP tools: `kide_list_processors`, `kide_get_state`, `kide_get_trace`,
+  `kide_clear_trace`, `kide_dispatch_intent(processor, intent_class, intent_json)`,
   `kide_export_regression_test`.
 - `KideDevToolsInterceptor(processorName, host, port, ...)` streams events to a desktop
   `KideDevToolsServer(port)` console.

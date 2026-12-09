@@ -125,25 +125,28 @@ class FooProcessorTest : DescribeSpec({
 })
 ```
 
-## Tracing the domain layer (optional)
+## Tracing & automatic instrumentation (optional, debug builds)
 
-By default a trace covers the presentation layer only. To have `UseCaseProcessor` events land
-in the *same* trace, give both layers one `TraceBuffer` (module
-`kide-clean-architecture-devtools`):
+Starting `KideMcpServer.start(context)` automatically installs `KideDebug` hooks (`autoAttach = true`
+by default), so every `PresentationProcessor` in the app is traced and exposed to the agent port
+without threading `FlightRecorder` or `KideDebug.attach` through every processor constructor.
+
+To have `UseCaseProcessor` events land in the *same* trace (`kide-clean-architecture-devtools`),
+install both hooks with a shared `TraceBuffer` before starting the server:
 
 ```kotlin
-val buffer = TraceBuffer()                       // one per application is fine
-val savedProjects = SavedProjectsProcessor(
-    repository,
-    interceptors = listOf(UseCaseFlightRecorder(buffer)),
-)
-val recorder = FlightRecorder<FooIntent, FooViewState, FooSideEffect>(buffer)
-val processor = FooProcessor(savedProjects, interceptors = listOf(recorder))
-KideDebug.attach("foo", processor, recorder)
+// Application.onCreate() (debug builds only):
+val buffer = TraceBuffer()                       // one per application merges both layers
+KideDebug.install(sharedBuffer = buffer)         // auto-attaches PresentationProcessors
+UseCaseDebug.install(buffer = buffer)            // auto-attaches UseCaseProcessors
+KideMcpServer.start(context)                     // preserves the custom KideDebug.install above
 ```
 
-A use-case singleton shared by several screens needs its recorder at construction, so an
-application-wide buffer is usually simpler than one per screen.
+To disable or scope automatic hooking in debug builds:
+- Globally: `KideMcpServer.start(context, autoAttach = false)` (or `KideDebug.uninstall()` / `UseCaseDebug.uninstall()`).
+- By predicate: `KideDebug.install(filter = { it !is HighFrequencyProcessor })`.
+- Per processor: implement `ExcludeFromHooks` on the processor class (e.g. for auth/PIN screens or 60fps gesture processors).
+- Manual override: explicit `KideDebug.attach("foo", processor, recorder)` still works and replaces any auto-attached handle for the same processor.
 
 ## Debugging a running Kide app (agent port)
 

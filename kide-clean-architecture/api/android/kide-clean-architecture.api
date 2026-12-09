@@ -54,6 +54,14 @@ public abstract interface class org/fuusio/kide/domain/usecase/UseCaseComponent 
 public abstract interface class org/fuusio/kide/domain/usecase/UseCaseFunction : org/fuusio/kide/domain/usecase/UseCaseComponent {
 }
 
+public final class org/fuusio/kide/domain/usecase/UseCaseHooks {
+	public static final field INSTANCE Lorg/fuusio/kide/domain/usecase/UseCaseHooks;
+	public final fun clear ()V
+	public final fun isEmpty ()Z
+	public final fun register (Lorg/fuusio/kide/domain/usecase/UseCaseLifecycleHook;)V
+	public final fun unregister (Lorg/fuusio/kide/domain/usecase/UseCaseLifecycleHook;)V
+}
+
 public abstract interface class org/fuusio/kide/domain/usecase/UseCaseIntent : org/fuusio/kide/domain/DomainComponent {
 }
 
@@ -67,6 +75,14 @@ public final class org/fuusio/kide/domain/usecase/UseCaseInterceptor$DefaultImpl
 	public static fun onError (Lorg/fuusio/kide/domain/usecase/UseCaseInterceptor;Ljava/lang/Throwable;Lorg/fuusio/kide/domain/usecase/UseCaseIntent;Lorg/fuusio/kide/presentation/TraceContext;)V
 	public static fun onIntent (Lorg/fuusio/kide/domain/usecase/UseCaseInterceptor;Lorg/fuusio/kide/domain/usecase/UseCaseIntent;Lorg/fuusio/kide/presentation/TraceContext;)V
 	public static fun onStateChanged (Lorg/fuusio/kide/domain/usecase/UseCaseInterceptor;Lorg/fuusio/kide/domain/entity/State;Lorg/fuusio/kide/domain/entity/State;Lorg/fuusio/kide/presentation/TraceContext;)V
+}
+
+public abstract interface class org/fuusio/kide/domain/usecase/UseCaseLifecycleHook {
+	public fun onCreated (Lorg/fuusio/kide/domain/usecase/UseCaseProcessor;)Ljava/util/List;
+}
+
+public final class org/fuusio/kide/domain/usecase/UseCaseLifecycleHook$DefaultImpls {
+	public static fun onCreated (Lorg/fuusio/kide/domain/usecase/UseCaseLifecycleHook;Lorg/fuusio/kide/domain/usecase/UseCaseProcessor;)Ljava/util/List;
 }
 
 public abstract interface class org/fuusio/kide/domain/usecase/UseCaseProcessor : org/fuusio/kide/domain/usecase/UseCaseComponent {

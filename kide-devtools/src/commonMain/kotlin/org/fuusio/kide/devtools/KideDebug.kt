@@ -18,7 +18,10 @@ package org.fuusio.kide.devtools
 
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import org.fuusio.kide.presentation.KideHooks
+import org.fuusio.kide.presentation.KideInterceptor
 import org.fuusio.kide.presentation.PresentationProcessor
+import org.fuusio.kide.presentation.ProcessorLifecycleHook
 import org.fuusio.kide.presentation.SideEffect
 import org.fuusio.kide.presentation.ViewIntent
 import org.fuusio.kide.presentation.ViewState
@@ -41,6 +44,8 @@ public class DebugHandle internal constructor(
     private val closedProvider: () -> Boolean,
     private val intentTypeCheck: (Any) -> Boolean,
     private val dispatcher: (Any) -> Unit,
+    internal val processorIdentity: Any? = null,
+    internal val autoAttached: Boolean = false,
 ) {
     /**
      * Rendering of the processor's current [ViewState].
@@ -107,7 +112,100 @@ public class DebugHandle internal constructor(
 @OptIn(ExperimentalAtomicApi::class)
 public object KideDebug {
 
+    /**
+     * Default maximum number of closed auto-attached handles retained for post-mortem
+     * trace inspection before the oldest closed handles are evicted.
+     */
+    public const val DEFAULT_MAX_CLOSED_HANDLES: Int = 16
+
     private val handlesRef = AtomicReference<Map<String, DebugHandle>>(emptyMap())
+    private val installedHookRef = AtomicReference<ProcessorLifecycleHook?>(null)
+
+    /**
+     * `true` if automatic processor instrumentation via [install] is currently active.
+     */
+    public val isInstalled: Boolean
+        get() = installedHookRef.load() != null
+
+    /**
+     * Enables zero-boilerplate automatic instrumentation for every [PresentationProcessor]
+     * constructed while installed (unless excluded by [filter] or implementing
+     * `ExcludeFromHooks`).
+     *
+     * Each matching processor automatically receives a [FlightRecorder] interceptor and is
+     * registered in [KideDebug] under a name produced by [nameProvider]. When a processor is
+     * manually attached via [attach], any auto-attached handle for the same processor instance
+     * is replaced cleanly so there are never duplicate handles.
+     *
+     * Calling [install] while already installed replaces the previous hook configuration.
+     * Call [uninstall] to stop auto-attaching future processors (for example, in debug-menu
+     * toggles, benchmarks, or test teardown).
+     *
+     * Intended for debug builds only.
+     *
+     * @param sharedBuffer Optional [TraceBuffer] shared by all auto-attached processors (and
+     * optionally by `UseCaseDebug.install(sharedBuffer)` for unified cross-layer traces).
+     * When `null`, each processor receives its own [TraceBuffer] with [capacity].
+     * @param capacity Maximum events per processor buffer when [sharedBuffer] is `null`.
+     * @param maxClosedHandles Maximum number of closed auto-attached handles retained for
+     * post-mortem trace inspection. Pass `0` to detach auto-attached handles immediately on
+     * `close()`. Must be non-negative.
+     * @param nameProvider Derives the base handle name for a processor. Defaults to
+     * [defaultProcessorName]. Live name collisions are disambiguated with `#2`, `#3`, etc.
+     * @param filter Predicate deciding whether a given processor should be auto-attached.
+     * Processors implementing `ExcludeFromHooks` are always skipped regardless of [filter].
+     */
+    public fun install(
+        sharedBuffer: TraceBuffer? = null,
+        capacity: Int = FlightRecorder.DEFAULT_CAPACITY,
+        maxClosedHandles: Int = DEFAULT_MAX_CLOSED_HANDLES,
+        nameProvider: (PresentationProcessor<*, *, *>) -> String = ::defaultProcessorName,
+        filter: (PresentationProcessor<*, *, *>) -> Boolean = { true },
+    ) {
+        require(maxClosedHandles >= 0) { "maxClosedHandles must be non-negative, was $maxClosedHandles" }
+        val hook = AutoAttachHook(
+            sharedBuffer = sharedBuffer,
+            capacity = capacity,
+            maxClosedHandles = maxClosedHandles,
+            nameProvider = nameProvider,
+            filter = filter,
+        )
+        val previous = installedHookRef.exchange(hook)
+        if (previous != null) {
+            KideHooks.unregister(previous)
+        }
+        KideHooks.register(hook)
+    }
+
+    /**
+     * Disables automatic processor instrumentation installed by [install].
+     *
+     * Processors already attached remain in the registry until [detach]ed or replaced; future
+     * processors will not be auto-attached. Idempotent.
+     */
+    public fun uninstall() {
+        val previous = installedHookRef.exchange(null)
+        if (previous != null) {
+            KideHooks.unregister(previous)
+        }
+    }
+
+    /**
+     * Derives a concise, human-readable handle name from a processor's class name:
+     * strips a trailing `"PresentationProcessor"` or `"Processor"` suffix when present and
+     * lowercases the leading character (e.g. `SearchProcessor` -> `"search"`).
+     */
+    public fun defaultProcessorName(processor: PresentationProcessor<*, *, *>): String {
+        val raw = processor::class.simpleName ?: "processor"
+        val stripped = when {
+            raw.length > "PresentationProcessor".length && raw.endsWith("PresentationProcessor") ->
+                raw.removeSuffix("PresentationProcessor")
+            raw.length > "Processor".length && raw.endsWith("Processor") ->
+                raw.removeSuffix("Processor")
+            else -> raw
+        }
+        return stripped.replaceFirstChar { it.lowercase() }
+    }
 
     /**
      * Registers [processor] and its [recorder] under [name], replacing any previous handle
@@ -156,9 +254,106 @@ public object KideDebug {
             intentTypeCheck = intentTypeCheck,
             // Safe: DebugHandle.dispatch runs intentTypeCheck before calling this.
             dispatcher = { intent -> processor.dispatch(intent as I) },
+            processorIdentity = processor,
+            autoAttached = false,
         )
-        update { it + (name to handle) }
+        update { current ->
+            // If this processor was already auto-attached under a generated name, replace that
+            // entry so explicit KideDebug.attach always takes precedence without duplicates.
+            val withoutAuto = current.filterValues { !(it.autoAttached && it.processorIdentity === processor) }
+            withoutAuto + (name to handle)
+        }
         return handle
+    }
+
+    internal fun <I : ViewIntent, S : ViewState, E : SideEffect> attachAuto(
+        baseName: String,
+        processor: PresentationProcessor<I, S, E>,
+        recorder: FlightRecorder<I, S, E>,
+    ): DebugHandle {
+        val resolvedIntent = resolveIntentType(processor)
+        var attached: DebugHandle? = null
+        update { current ->
+            // If already explicitly attached, do not overwrite or duplicate.
+            val existingExplicit = current.values.firstOrNull {
+                !it.autoAttached && it.processorIdentity === processor
+            }
+            if (existingExplicit != null) {
+                attached = existingExplicit
+                return@update current
+            }
+            val chosenName = chooseAutoName(baseName, current)
+            @Suppress("UNCHECKED_CAST")
+            val handle = DebugHandle(
+                name = chosenName,
+                processorClassName = processor::class.qualifiedName ?: "unknown",
+                intentClassName = resolvedIntent.className,
+                recorder = recorder,
+                stateProvider = { processor.state },
+                closedProvider = { processor.isClosed },
+                intentTypeCheck = resolvedIntent.typeCheck,
+                dispatcher = { intent -> processor.dispatch(intent as I) },
+                processorIdentity = processor,
+                autoAttached = true,
+            )
+            attached = handle
+            current + (chosenName to handle)
+        }
+        return attached!!
+    }
+
+    private fun chooseAutoName(baseName: String, current: Map<String, DebugHandle>): String {
+        val existing = current[baseName]
+        if (existing == null || existing.isClosed) return baseName
+        var suffix = 2
+        while (true) {
+            val candidate = "$baseName#$suffix"
+            val candidateHandle = current[candidate]
+            if (candidateHandle == null || candidateHandle.isClosed) return candidate
+            suffix++
+        }
+    }
+
+    private fun pruneClosedAutoHandles(closedProcessor: PresentationProcessor<*, *, *>, maxClosedHandles: Int) {
+        update { current ->
+            if (maxClosedHandles == 0) {
+                current.filterValues { !(it.autoAttached && it.processorIdentity === closedProcessor) }
+            } else {
+                val closedAutoKeys = current.entries
+                    .filter { (_, handle) -> handle.autoAttached && handle.isClosed }
+                    .map { it.key }
+                val excess = closedAutoKeys.size - maxClosedHandles
+                if (excess <= 0) {
+                    current
+                } else {
+                    val toDrop = closedAutoKeys.take(excess).toSet()
+                    current.filterKeys { it !in toDrop }
+                }
+            }
+        }
+    }
+
+    private class AutoAttachHook(
+        private val sharedBuffer: TraceBuffer?,
+        private val capacity: Int,
+        private val maxClosedHandles: Int,
+        private val nameProvider: (PresentationProcessor<*, *, *>) -> String,
+        private val filter: (PresentationProcessor<*, *, *>) -> Boolean,
+    ) : ProcessorLifecycleHook {
+
+        override fun <I : ViewIntent, S : ViewState, E : SideEffect> onCreated(
+            processor: PresentationProcessor<I, S, E>,
+        ): List<KideInterceptor<I, S, E>> {
+            if (!filter(processor)) return emptyList()
+            val buffer = sharedBuffer ?: TraceBuffer(capacity)
+            val recorder = FlightRecorder<I, S, E>(buffer)
+            attachAuto(nameProvider(processor), processor, recorder)
+            return listOf(recorder)
+        }
+
+        override fun onClosed(processor: PresentationProcessor<*, *, *>) {
+            pruneClosedAutoHandles(processor, maxClosedHandles)
+        }
     }
 
     /**

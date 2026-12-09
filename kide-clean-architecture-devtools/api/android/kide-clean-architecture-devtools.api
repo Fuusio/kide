@@ -1,3 +1,11 @@
+public final class org/fuusio/kide/domain/usecase/devtools/UseCaseDebug {
+	public static final field INSTANCE Lorg/fuusio/kide/domain/usecase/devtools/UseCaseDebug;
+	public final fun install (Lorg/fuusio/kide/devtools/TraceBuffer;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun install$default (Lorg/fuusio/kide/domain/usecase/devtools/UseCaseDebug;Lorg/fuusio/kide/devtools/TraceBuffer;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun isInstalled ()Z
+	public final fun uninstall ()V
+}
+
 public final class org/fuusio/kide/domain/usecase/devtools/UseCaseFlightRecorder : org/fuusio/kide/domain/usecase/UseCaseInterceptor {
 	public fun <init> (Lorg/fuusio/kide/devtools/TraceBuffer;)V
 	public final fun getBuffer ()Lorg/fuusio/kide/devtools/TraceBuffer;

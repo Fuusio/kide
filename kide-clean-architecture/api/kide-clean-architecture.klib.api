@@ -39,6 +39,10 @@ abstract interface org.fuusio.kide.domain.usecase/UseCaseComponent : org.fuusio.
 
 abstract interface org.fuusio.kide.domain.usecase/UseCaseFunction : org.fuusio.kide.domain.usecase/UseCaseComponent // org.fuusio.kide.domain.usecase/UseCaseFunction|null[0]
 
+abstract interface org.fuusio.kide.domain.usecase/UseCaseLifecycleHook { // org.fuusio.kide.domain.usecase/UseCaseLifecycleHook|null[0]
+    open fun <#A1: org.fuusio.kide.domain.entity/State, #B1: org.fuusio.kide.domain.usecase/UseCaseIntent<#A1>> onCreated(org.fuusio.kide.domain.usecase/UseCaseProcessor<#A1, #B1>): kotlin.collections/List<org.fuusio.kide.domain.usecase/UseCaseInterceptor<#A1, #B1>> // org.fuusio.kide.domain.usecase/UseCaseLifecycleHook.onCreated|onCreated(org.fuusio.kide.domain.usecase.UseCaseProcessor<0:0,0:1>){0§<org.fuusio.kide.domain.entity.State>;1§<org.fuusio.kide.domain.usecase.UseCaseIntent<0:0>>}[0]
+}
+
 abstract interface org.fuusio.kide.domain/DomainComponent : org.fuusio.kide/KideComponent // org.fuusio.kide.domain/DomainComponent|null[0]
 
 abstract interface org.fuusio.kide.feature/ApplicationFeature : org.fuusio.kide.feature/Feature // org.fuusio.kide.feature/ApplicationFeature|null[0]
@@ -105,4 +109,13 @@ abstract class org.fuusio.kide.framework/AbstractManager : org.fuusio.kide.frame
         final fun <get-dispatcher>(): kotlinx.coroutines/CoroutineDispatcher // org.fuusio.kide.framework/AbstractManager.dispatcher.<get-dispatcher>|<get-dispatcher>(){}[0]
 
     final suspend fun <#A1: kotlin/Any?> dispatch(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // org.fuusio.kide.framework/AbstractManager.dispatch|dispatch(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
+}
+
+final object org.fuusio.kide.domain.usecase/UseCaseHooks { // org.fuusio.kide.domain.usecase/UseCaseHooks|null[0]
+    final val isEmpty // org.fuusio.kide.domain.usecase/UseCaseHooks.isEmpty|{}isEmpty[0]
+        final fun <get-isEmpty>(): kotlin/Boolean // org.fuusio.kide.domain.usecase/UseCaseHooks.isEmpty.<get-isEmpty>|<get-isEmpty>(){}[0]
+
+    final fun clear() // org.fuusio.kide.domain.usecase/UseCaseHooks.clear|clear(){}[0]
+    final fun register(org.fuusio.kide.domain.usecase/UseCaseLifecycleHook) // org.fuusio.kide.domain.usecase/UseCaseHooks.register|register(org.fuusio.kide.domain.usecase.UseCaseLifecycleHook){}[0]
+    final fun unregister(org.fuusio.kide.domain.usecase/UseCaseLifecycleHook) // org.fuusio.kide.domain.usecase/UseCaseHooks.unregister|unregister(org.fuusio.kide.domain.usecase.UseCaseLifecycleHook){}[0]
 }

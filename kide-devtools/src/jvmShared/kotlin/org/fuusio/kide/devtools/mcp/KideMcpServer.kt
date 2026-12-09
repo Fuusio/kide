@@ -98,9 +98,31 @@ public object KideMcpServer {
     @Volatile
     private var acceptThread: Thread? = null
 
+    @Volatile
+    private var autoInstalledByServer: Boolean = false
+
     /**
-     * Starts the agent port on the loopback interface at [port]. Idempotent; call from
-     * application startup in debug builds only.
+     * Starts the agent port on the loopback interface at [port] with automatic processor
+     * instrumentation enabled by default (equivalent to `start(port, autoAttach = true)`).
+     *
+     * Idempotent; call from application startup in debug builds only. Never throws.
+     *
+     * @return `true` if the port is now listening (or already was), `false` if it could not
+     * be bound. A `false` return leaves the application fully functional, just undebuggable.
+     */
+    public fun start(port: Int = 8765): Boolean = start(port = port, autoAttach = true)
+
+    /**
+     * Starts the agent port on the loopback interface at [port], optionally enabling
+     * zero-boilerplate automatic processor instrumentation via [KideDebug.install].
+     *
+     * When [autoAttach] is `true` and [KideDebug.isInstalled] is `false`, [KideDebug.install]
+     * is called automatically (and uninstalled on [stop]). If you have already called
+     * [KideDebug.install] with custom options (such as a `filter` or `sharedBuffer`), your
+     * existing installation is preserved untouched. Pass `autoAttach = false` to disable
+     * automatic hooking even in debug builds and rely only on explicit [KideDebug.attach] calls.
+     *
+     * Idempotent; call from application startup in debug builds only.
      *
      * Never throws. A debugging tool that can take down the application it is meant to debug
      * is worse than no debugging tool, and the common failure here is mundane: reinstalling
@@ -108,10 +130,12 @@ public object KideMcpServer {
      * `TIME_WAIT`, leaves the port occupied and the bind fails with `EADDRINUSE` — inside
      * `Application.onCreate`, so the app dies before it draws a frame.
      *
+     * @param port Loopback TCP port to listen on.
+     * @param autoAttach Whether to automatically install [KideDebug] processor hooks.
      * @return `true` if the port is now listening (or already was), `false` if it could not
      * be bound. A `false` return leaves the application fully functional, just undebuggable.
      */
-    public fun start(port: Int = 8765): Boolean {
+    public fun start(port: Int = 8765, autoAttach: Boolean): Boolean {
         if (serverSocket != null) return true
         val socket = try {
             // Bind explicitly to the IPv4 loopback: `adb forward` always connects to the
@@ -137,6 +161,10 @@ public object KideMcpServer {
             return false
         }
         serverSocket = socket
+        if (autoAttach && !KideDebug.isInstalled) {
+            KideDebug.install()
+            autoInstalledByServer = true
+        }
         KideLog.i(TAG) { "Kide agent port (MCP) listening on 127.0.0.1:$port" }
         KideLog.w(TAG) {
             "The agent port exposes app state and intent injection; it must only run in " +
@@ -175,6 +203,10 @@ public object KideMcpServer {
         val thread = acceptThread
         serverSocket = null
         acceptThread = null
+        if (autoInstalledByServer) {
+            autoInstalledByServer = false
+            KideDebug.uninstall()
+        }
         try {
             socket.close()
         } catch (_: Exception) {

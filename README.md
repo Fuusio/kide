@@ -32,15 +32,14 @@ Kide's AI-first debugging approach (`FlightRecorder`, interceptors, and MCP agen
 
 Classic MVI debug tooling renders a GUI for human eyes. Kide goes further by targeting the entity that increasingly does your debugging: **your AI coding agent**. 
 
-Using the `kide-devtools` module, Kide keeps a queryable, causally ordered trace of a processor's life. An embedded MCP server exposes your *running app* as agent tools:
+Using the `kide-devtools` module, Kide keeps a queryable, causally ordered trace of every processor's life. An embedded MCP server exposes your *running app* as agent tools — with zero per-screen boilerplate:
 
 ```kotlin
-// In your debug builds:
-val recorder = FlightRecorder<SearchIntent, SearchViewState, SearchSideEffect>()
-val processor = SearchProcessor(useCase, interceptors = listOf(recorder))
-KideDebug.attach("search", processor, recorder)
-KideMcpServer.start(context) 
+// In your debug builds (e.g. Application.onCreate):
+KideMcpServer.start(context) // automatically attaches every PresentationProcessor
 ```
+
+Need to disable automatic hooking in debug mode (for example, during profiling or on sensitive/high-frequency screens)? Pass `autoAttach = false`, supply a `filter` via `KideDebug.install(filter = { ... })`, or implement `ExcludeFromHooks` on individual processors.
 
 **What can your agent do?**
 Connect your agent (like Claude or Antigravity) to `http://localhost:8765/mcp`. 
@@ -55,14 +54,14 @@ Kide is highly decoupled. Use only what you need:
 
 | Module | Contents | Depends on |
 |---|---|---|
-| `kide` | Core MVI engine: `PresentationProcessor`, actions, interceptors, `KideLog` | kotlinx-coroutines |
+| `kide` | Core MVI engine: `PresentationProcessor`, actions, interceptors, `KideHooks`, `KideLog` | kotlinx-coroutines |
 | `kide-navigation` | Navigation 3 based navigation: `ScreenNavKey`, `AppNavigation`, back-stack persistence | `kide`, Compose, Navigation 3 |
-| `kide-clean-architecture` | Clean Architecture building blocks: use cases, repositories, services, features | kotlinx-coroutines |
+| `kide-clean-architecture` | Clean Architecture building blocks: use cases, `UseCaseHooks`, repositories, services, features | kotlinx-coroutines |
 | `kide-koin` | Koin dependency-injection helpers | Koin |
 | `kide-test` | Fluent testing DSL for `PresentationProcessor` | `kide`, Turbine, kotlinx-coroutines-test |
 | `kide-clean-architecture-test` | Testing DSL for `UseCaseProcessor` | `kide-clean-architecture`, Turbine, kotlinx-coroutines-test |
-| `kide-devtools` | Debug tooling: `TraceBuffer`, `FlightRecorder`, MCP agent port, console event streaming | `kide`, kotlinx-serialization |
-| `kide-clean-architecture-devtools` | `UseCaseFlightRecorder` — records domain events into the same `TraceBuffer` as the UI | `kide-clean-architecture`, `kide-devtools` |
+| `kide-devtools` | Debug tooling: `TraceBuffer`, `FlightRecorder`, `KideDebug` auto-attachment, MCP agent port, console streaming | `kide`, kotlinx-serialization |
+| `kide-clean-architecture-devtools` | `UseCaseFlightRecorder` & `UseCaseDebug` — records domain events into the same `TraceBuffer` as the UI | `kide-clean-architecture`, `kide-devtools` |
 | `kide-decompose` | `InstanceKeeperHost` for hosting processors in Decompose | `kide`, Essenty |
 | `kide-voyager` | `ScreenModelHost` for hosting processors in Voyager | `kide`, Voyager |
 | `kide-clean-architecture-appstate` | **Experimental.** `mirrorTo` publishes a use-case processor's domain state into an AppState `StateStore`. Android and JVM only; released with `kide-appstate` | `kide-clean-architecture`, `kide-appstate`, AppState StateStore (alpha) |
@@ -511,21 +510,21 @@ it rides the coroutine context, so it survives an `AsyncAction`, a
 That turns *"why didn't the list update?"* into a question with a mechanical answer: group by
 `correlationId` and find the layer where the chain stops.
 
+**Zero-boilerplate setup (default).** Calling `KideMcpServer.start(context)` automatically installs `KideDebug` hooks so every `PresentationProcessor` in the app (including child component processors) gets a `FlightRecorder` and registers itself with the MCP server — no constructor or DI changes required. To merge domain events into the same trace, install `KideDebug` and `UseCaseDebug` with a shared `TraceBuffer` before starting the server:
+
 ```kotlin
-// Wiring (debug builds):
-val buffer = TraceBuffer()                                    // one per app is fine
-val savedProjects = SavedProjectsProcessor(
-    repository,
-    interceptors = listOf(UseCaseFlightRecorder(buffer)),     // kide-clean-architecture-devtools
-)
-val recorder = FlightRecorder<SearchIntent, SearchViewState, SearchSideEffect>(buffer)
-val processor = SearchProcessor(useCase, savedProjects, interceptors = listOf(recorder))
-KideDebug.attach("search", processor, recorder)
-KideMcpServer.start(context) // Android: guarded — refuses to start unless debuggable
+// Application.onCreate() (debug builds only):
+val sharedBuffer = TraceBuffer()                         // one per app merges both layers
+KideDebug.install(sharedBuffer = sharedBuffer)           // auto-attaches PresentationProcessors
+UseCaseDebug.install(buffer = sharedBuffer)              // auto-attaches UseCaseProcessors (optional)
+KideMcpServer.start(context)                             // Android: guarded — refuses unless debuggable
 ```
 
-The domain half is optional: use `FlightRecorder()` on its own and you get the presentation
-trace, exactly as before.
+**Disabling or scoping automatic hooking in debug builds:**
+- **Globally:** `KideMcpServer.start(context, autoAttach = false)` (or `KideDebug.uninstall()` / `UseCaseDebug.uninstall()` at runtime).
+- **By filter:** `KideDebug.install(filter = { it !is GestureCanvasProcessor })`.
+- **Per processor:** implement the `ExcludeFromHooks` marker interface (e.g. `class PinEntryProcessor : PresentationProcessor<...>(...), ExcludeFromHooks`) so sensitive or high-frequency processors opt out inside their own feature module.
+- **Explicit override:** manual `KideDebug.attach("search", processor, recorder)` still works as before and replaces any auto-attached handle for the same processor without duplicates.
 
 ```
 adb forward tcp:8765 tcp:8765

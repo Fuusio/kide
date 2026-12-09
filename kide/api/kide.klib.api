@@ -54,7 +54,14 @@ abstract interface <#A: org.fuusio.kide.presentation/ViewState> org.fuusio.kide.
     abstract fun reduce(kotlin/Function1<#A, #A>) // org.fuusio.kide.presentation/AsyncScope.reduce|reduce(kotlin.Function1<1:0,1:0>){}[0]
 }
 
+abstract interface org.fuusio.kide.presentation/ExcludeFromHooks // org.fuusio.kide.presentation/ExcludeFromHooks|null[0]
+
 abstract interface org.fuusio.kide.presentation/PresentationComponent : org.fuusio.kide/KideComponent // org.fuusio.kide.presentation/PresentationComponent|null[0]
+
+abstract interface org.fuusio.kide.presentation/ProcessorLifecycleHook { // org.fuusio.kide.presentation/ProcessorLifecycleHook|null[0]
+    open fun <#A1: org.fuusio.kide.presentation/ViewIntent, #B1: org.fuusio.kide.presentation/ViewState, #C1: org.fuusio.kide.presentation/SideEffect> onCreated(org.fuusio.kide.presentation/PresentationProcessor<#A1, #B1, #C1>): kotlin.collections/List<org.fuusio.kide.presentation/KideInterceptor<#A1, #B1, #C1>> // org.fuusio.kide.presentation/ProcessorLifecycleHook.onCreated|onCreated(org.fuusio.kide.presentation.PresentationProcessor<0:0,0:1,0:2>){0§<org.fuusio.kide.presentation.ViewIntent>;1§<org.fuusio.kide.presentation.ViewState>;2§<org.fuusio.kide.presentation.SideEffect>}[0]
+    open fun onClosed(org.fuusio.kide.presentation/PresentationProcessor<*, *, *>) // org.fuusio.kide.presentation/ProcessorLifecycleHook.onClosed|onClosed(org.fuusio.kide.presentation.PresentationProcessor<*,*,*>){}[0]
+}
 
 abstract interface org.fuusio.kide.presentation/SideEffect : org.fuusio.kide.presentation/PresentationComponent // org.fuusio.kide.presentation/SideEffect|null[0]
 
@@ -174,6 +181,15 @@ final object org.fuusio.kide.log/KideLog { // org.fuusio.kide.log/KideLog|null[0
     final inline fun log(org.fuusio.kide.log/LogLevel, kotlin/String, kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // org.fuusio.kide.log/KideLog.log|log(org.fuusio.kide.log.LogLevel;kotlin.String;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
     final inline fun v(kotlin/String, kotlin/Function0<kotlin/String>) // org.fuusio.kide.log/KideLog.v|v(kotlin.String;kotlin.Function0<kotlin.String>){}[0]
     final inline fun w(kotlin/String, kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // org.fuusio.kide.log/KideLog.w|w(kotlin.String;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
+}
+
+final object org.fuusio.kide.presentation/KideHooks { // org.fuusio.kide.presentation/KideHooks|null[0]
+    final val isEmpty // org.fuusio.kide.presentation/KideHooks.isEmpty|{}isEmpty[0]
+        final fun <get-isEmpty>(): kotlin/Boolean // org.fuusio.kide.presentation/KideHooks.isEmpty.<get-isEmpty>|<get-isEmpty>(){}[0]
+
+    final fun clear() // org.fuusio.kide.presentation/KideHooks.clear|clear(){}[0]
+    final fun register(org.fuusio.kide.presentation/ProcessorLifecycleHook) // org.fuusio.kide.presentation/KideHooks.register|register(org.fuusio.kide.presentation.ProcessorLifecycleHook){}[0]
+    final fun unregister(org.fuusio.kide.presentation/ProcessorLifecycleHook) // org.fuusio.kide.presentation/KideHooks.unregister|unregister(org.fuusio.kide.presentation.ProcessorLifecycleHook){}[0]
 }
 
 final val org.fuusio.kide.log/logTag // org.fuusio.kide.log/logTag|@kotlin.Any{}logTag[0]

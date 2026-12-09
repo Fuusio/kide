@@ -84,10 +84,21 @@ public final class org/fuusio/kide/presentation/CompositeAction$Companion {
 	public static synthetic fun create$default (Lorg/fuusio/kide/presentation/CompositeAction$Companion;[Lorg/fuusio/kide/presentation/Action;Ljava/lang/String;ILjava/lang/Object;)Lorg/fuusio/kide/presentation/CompositeAction;
 }
 
+public abstract interface class org/fuusio/kide/presentation/ExcludeFromHooks {
+}
+
 public abstract interface annotation class org/fuusio/kide/presentation/ExposedAction : java/lang/annotation/Annotation {
 }
 
 public abstract interface annotation class org/fuusio/kide/presentation/ExposedIntent : java/lang/annotation/Annotation {
+}
+
+public final class org/fuusio/kide/presentation/KideHooks {
+	public static final field INSTANCE Lorg/fuusio/kide/presentation/KideHooks;
+	public final fun clear ()V
+	public final fun isEmpty ()Z
+	public final fun register (Lorg/fuusio/kide/presentation/ProcessorLifecycleHook;)V
+	public final fun unregister (Lorg/fuusio/kide/presentation/ProcessorLifecycleHook;)V
 }
 
 public abstract interface class org/fuusio/kide/presentation/KideInterceptor {
@@ -152,6 +163,16 @@ public final class org/fuusio/kide/presentation/PresentationProcessorKt {
 	public static final fun sideEffect (Lkotlin/jvm/functions/Function1;)Lorg/fuusio/kide/presentation/SideEffectAction;
 	public static final fun useCase (Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lorg/fuusio/kide/presentation/AsyncAction;
 	public static synthetic fun useCase$default (Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lorg/fuusio/kide/presentation/AsyncAction;
+}
+
+public abstract interface class org/fuusio/kide/presentation/ProcessorLifecycleHook {
+	public fun onClosed (Lorg/fuusio/kide/presentation/PresentationProcessor;)V
+	public fun onCreated (Lorg/fuusio/kide/presentation/PresentationProcessor;)Ljava/util/List;
+}
+
+public final class org/fuusio/kide/presentation/ProcessorLifecycleHook$DefaultImpls {
+	public static fun onClosed (Lorg/fuusio/kide/presentation/ProcessorLifecycleHook;Lorg/fuusio/kide/presentation/PresentationProcessor;)V
+	public static fun onCreated (Lorg/fuusio/kide/presentation/ProcessorLifecycleHook;Lorg/fuusio/kide/presentation/PresentationProcessor;)Ljava/util/List;
 }
 
 public class org/fuusio/kide/presentation/ReducerAction : org/fuusio/kide/presentation/Action {
