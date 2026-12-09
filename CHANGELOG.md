@@ -7,6 +7,44 @@ All notable changes to Kide are documented in this file. The format follows
 The experimental `kide-appstate` module is versioned and released separately and is not
 covered here; see [kide-appstate/CHANGELOG.md](kide-appstate/CHANGELOG.md).
 
+## [2.4.0] - 2026-12-09
+
+Zero-boilerplate automatic DevTools instrumentation backed by process-level lifecycle hooks,
+purely additive: no existing declaration changes, and code written against 2.3.x compiles and
+behaves as before. Existing `KideDebug.attach(...)` and `KideMcpServer.start(...)` callers
+keep working; explicit `KideDebug.attach` takes precedence over auto-attached handles.
+
+### Added
+
+- **`kide`** — `KideHooks`, `ProcessorLifecycleHook`, and the `ExcludeFromHooks` marker
+  interface. Registered hooks are consulted during `PresentationProcessor` construction (to
+  append interceptors) and `close()`. Hook exceptions are caught and logged so a faulty hook
+  never breaks processor lifecycle. Processors implementing `ExcludeFromHooks` bypass global
+  hooks without reflection or superclass `init` ordering pitfalls.
+- **`kide-clean-architecture`** — `UseCaseHooks` and `UseCaseLifecycleHook`, the domain-layer
+  counterpart wired into `AbstractUseCaseProcessor` construction (also respecting
+  `ExcludeFromHooks`).
+- **`kide-devtools`** — `KideDebug.install(...)`, `KideDebug.uninstall()`,
+  `KideDebug.isInstalled`, and `KideDebug.defaultProcessorName(...)` for automatic
+  `FlightRecorder` attachment, JVM/Android generic `ViewIntent` type resolution, live name
+  disambiguation (`#2`, `#3`), bounded closed-handle retention (`maxClosedHandles`), and
+  predicate filtering (`filter`).
+- **`kide-devtools`** — binary-compatible `KideMcpServer.start(..., autoAttach: Boolean)`
+  overloads (JVM and Android). `KideMcpServer.start` enables `KideDebug.install()` by default
+  (preserving any pre-installed custom `KideDebug.install` and uninstalling its own hook on
+  `stop()`); pass `autoAttach = false` to disable automatic hooking in debug builds.
+- **`kide-clean-architecture-devtools`** — `UseCaseDebug.install(buffer, filter)`,
+  `UseCaseDebug.uninstall()`, and `UseCaseDebug.isInstalled` for zero-boilerplate cross-layer
+  tracing into a shared `TraceBuffer`.
+
+### Changed
+
+- **build** — Kotlin `2.4.21` → `2.5.0`, Compose Multiplatform `1.12.2` → `1.13.0`,
+  AGP `9.5.1` → `9.5.3`, kotlinx-serialization `1.12.0` → `1.13.0`, kotest `6.2.6` → `6.2.7`.
+- **sample app** — `compileSdk` `37` → `37.2`, Compose BOM `2026.09.00` → `2026.12.00`,
+  Material 3 `1.5.0-rc01` → `1.5.0`, Lifecycle `2.11.0` → `2.11.1`, Navigation 3
+  `2.11.0` → `2.11.1`, Navigation 3 Material `1.2.1` → `1.2.2`, MockK `1.14.11` → `1.14.13`.
+
 ## [2.3.1] - 2026-11-08
 
 A dependency-update release. No API changes: the ABI dumps are unchanged, and code written
