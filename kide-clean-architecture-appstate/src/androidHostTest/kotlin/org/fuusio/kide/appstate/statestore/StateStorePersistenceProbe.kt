@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
@@ -38,8 +39,11 @@ import kotlin.time.TimeSource
 @Serializable
 internal data class PersistedCounter(val count: Int = 0)
 
-@Serializable
-internal data object PersistedCounterKey : StateStoreKey<PersistedCounter>(PersistedCounter()), PersistToDataStore
+internal data object PersistedCounterKey :
+    StateStoreKey<PersistedCounter>(PersistedCounter()), PersistToDataStore<PersistedCounter> {
+    override val name: String = "persisted_counter"
+    override val serializer: KSerializer<PersistedCounter> = PersistedCounter.serializer()
+}
 
 /**
  * Not a test of Kide: a probe of how a StateStore synced to DataStore behaves around

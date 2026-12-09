@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import org.fuusio.kide.appstate.ExperimentalKideAppStateApi
 import org.fuusio.kide.domain.entity.State
@@ -50,8 +51,10 @@ internal sealed interface TallyIntent : UseCaseIntent<Tally> {
     data class Restore(val tally: Tally) : TallyIntent
 }
 
-@Serializable
-internal data object TallyKey : StateStoreKey<Tally>(Tally()), PersistToDataStore
+internal data object TallyKey : StateStoreKey<Tally>(Tally()), PersistToDataStore<Tally> {
+    override val name: String = "tally"
+    override val serializer: KSerializer<Tally> = Tally.serializer()
+}
 
 internal class TallyRecorder : UseCaseInterceptor<Tally, TallyIntent> {
     val transitions = CopyOnWriteArrayList<Pair<Tally, Tally>>()
