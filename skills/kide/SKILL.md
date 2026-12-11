@@ -136,7 +136,8 @@ install both hooks with a shared `TraceBuffer` before starting the server:
 
 ```kotlin
 // Application.onCreate() (debug builds only):
-val buffer = TraceBuffer()                       // one per application merges both layers
+val redactor = TraceRedactor.fields("password", "accessToken", "pin") // optional field-level scrubbing
+val buffer = TraceBuffer(redactor = redactor)    // one per application merges both layers
 KideDebug.install(sharedBuffer = buffer)         // auto-attaches PresentationProcessors
 UseCaseDebug.install(buffer = buffer)            // auto-attaches UseCaseProcessors
 KideMcpServer.start(context)                     // preserves the custom KideDebug.install above
@@ -146,6 +147,7 @@ To disable or scope automatic hooking in debug builds:
 - Globally: `KideMcpServer.start(context, autoAttach = false)` (or `KideDebug.uninstall()` / `UseCaseDebug.uninstall()`).
 - By predicate: `KideDebug.install(filter = { it !is HighFrequencyProcessor })`.
 - Per processor: implement `ExcludeFromHooks` on the processor class (e.g. for auth/PIN screens or 60fps gesture processors).
+- Field-level redaction: pass a `TraceRedactor` (e.g. `TraceRedactor.fields("password", "accessToken", "pin")`) to `TraceBuffer(redactor = ...)` or `KideDebug.install(redactor = ...)` to scrub sensitive fields before they enter `TraceBuffer`, `DebugHandle.currentState()`, or `TraceTestGenerator` scaffolds.
 - Manual override: explicit `KideDebug.attach("foo", processor, recorder)` still works and replaces any auto-attached handle for the same processor.
 
 ## Debugging a running Kide app (agent port)

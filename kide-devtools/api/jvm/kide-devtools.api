@@ -57,7 +57,9 @@ public final class org/fuusio/kide/devtools/KideDebug {
 	public final fun handle (Ljava/lang/String;)Lorg/fuusio/kide/devtools/DebugHandle;
 	public final fun handles ()Ljava/util/Map;
 	public final fun install (Lorg/fuusio/kide/devtools/TraceBuffer;IILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun install (Lorg/fuusio/kide/devtools/TraceBuffer;IILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lorg/fuusio/kide/devtools/TraceRedactor;)V
 	public static synthetic fun install$default (Lorg/fuusio/kide/devtools/KideDebug;Lorg/fuusio/kide/devtools/TraceBuffer;IILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun install$default (Lorg/fuusio/kide/devtools/KideDebug;Lorg/fuusio/kide/devtools/TraceBuffer;IILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lorg/fuusio/kide/devtools/TraceRedactor;ILjava/lang/Object;)V
 	public final fun isInstalled ()Z
 	public final fun uninstall ()V
 }
@@ -88,9 +90,12 @@ public final class org/fuusio/kide/devtools/TraceBuffer {
 	public fun <init> ()V
 	public fun <init> (I)V
 	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ILorg/fuusio/kide/devtools/TraceRedactor;)V
+	public synthetic fun <init> (ILorg/fuusio/kide/devtools/TraceRedactor;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clear ()V
 	public final fun getCapacity ()I
 	public final fun getEvents ()Ljava/util/List;
+	public final fun getRedactor ()Lorg/fuusio/kide/devtools/TraceRedactor;
 	public final fun record (Lorg/fuusio/kide/devtools/TraceEventType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lorg/fuusio/kide/devtools/TraceEventSource;)V
 	public static synthetic fun record$default (Lorg/fuusio/kide/devtools/TraceBuffer;Lorg/fuusio/kide/devtools/TraceEventType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lorg/fuusio/kide/devtools/TraceEventSource;ILjava/lang/Object;)V
 	public final fun toJson (I)Ljava/lang/String;
@@ -170,6 +175,24 @@ public final class org/fuusio/kide/devtools/TraceEventType : java/lang/Enum {
 
 public final class org/fuusio/kide/devtools/TraceEventType$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class org/fuusio/kide/devtools/TraceRedactor {
+	public static final field Companion Lorg/fuusio/kide/devtools/TraceRedactor$Companion;
+	public static final field DEFAULT_REPLACEMENT Ljava/lang/String;
+	public fun plus (Lorg/fuusio/kide/devtools/TraceRedactor;)Lorg/fuusio/kide/devtools/TraceRedactor;
+	public abstract fun redact (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class org/fuusio/kide/devtools/TraceRedactor$Companion {
+	public static final field DEFAULT_REPLACEMENT Ljava/lang/String;
+	public final fun fields ([Ljava/lang/String;Ljava/lang/String;Z)Lorg/fuusio/kide/devtools/TraceRedactor;
+	public static synthetic fun fields$default (Lorg/fuusio/kide/devtools/TraceRedactor$Companion;[Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lorg/fuusio/kide/devtools/TraceRedactor;
+	public final fun getNone ()Lorg/fuusio/kide/devtools/TraceRedactor;
+}
+
+public final class org/fuusio/kide/devtools/TraceRedactor$DefaultImpls {
+	public static fun plus (Lorg/fuusio/kide/devtools/TraceRedactor;Lorg/fuusio/kide/devtools/TraceRedactor;)Lorg/fuusio/kide/devtools/TraceRedactor;
 }
 
 public final class org/fuusio/kide/devtools/TraceTestGenerator {

@@ -60,7 +60,7 @@ Kide is highly decoupled. Use only what you need:
 | `kide-koin` | Koin dependency-injection helpers | Koin |
 | `kide-test` | Fluent testing DSL for `PresentationProcessor` | `kide`, Turbine, kotlinx-coroutines-test |
 | `kide-clean-architecture-test` | Testing DSL for `UseCaseProcessor` | `kide-clean-architecture`, Turbine, kotlinx-coroutines-test |
-| `kide-devtools` | Debug tooling: `TraceBuffer`, `FlightRecorder`, `KideDebug` auto-attachment, MCP agent port, console streaming | `kide`, kotlinx-serialization |
+| `kide-devtools` | Debug tooling: `TraceBuffer`, `TraceRedactor`, `FlightRecorder`, `KideDebug` auto-attachment, MCP agent port, console streaming | `kide`, kotlinx-serialization |
 | `kide-clean-architecture-devtools` | `UseCaseFlightRecorder` & `UseCaseDebug` — records domain events into the same `TraceBuffer` as the UI | `kide-clean-architecture`, `kide-devtools` |
 | `kide-decompose` | `InstanceKeeperHost` for hosting processors in Decompose | `kide`, Essenty |
 | `kide-voyager` | `ScreenModelHost` for hosting processors in Voyager | `kide`, Voyager |
@@ -71,7 +71,7 @@ Kide is highly decoupled. Use only what you need:
 ## Installation
 
 Kide is published to **Maven Central** under the group `org.fuusio.kide`. The latest
-release is **2.4.0**.
+release is **2.5.0**.
 
 [![Maven Central](https://img.shields.io/maven-central/v/org.fuusio.kide/kide.svg?label=Maven%20Central)](https://central.sonatype.com/search?q=org.fuusio.kide)
 
@@ -97,16 +97,16 @@ in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("org.fuusio.kide:kide:2.4.0")                     // Core MVI engine
-            implementation("org.fuusio.kide:kide-navigation:2.4.0")          // Navigation 3
-            implementation("org.fuusio.kide:kide-clean-architecture:2.4.0")  // Clean Architecture
-            implementation("org.fuusio.kide:kide-koin:2.4.0")                // Koin DI helpers
-            implementation("org.fuusio.kide:kide-decompose:2.4.0")           // Decompose host
-            implementation("org.fuusio.kide:kide-voyager:2.4.0")             // Voyager host
+            implementation("org.fuusio.kide:kide:2.5.0")                     // Core MVI engine
+            implementation("org.fuusio.kide:kide-navigation:2.5.0")          // Navigation 3
+            implementation("org.fuusio.kide:kide-clean-architecture:2.5.0")  // Clean Architecture
+            implementation("org.fuusio.kide:kide-koin:2.5.0")                // Koin DI helpers
+            implementation("org.fuusio.kide:kide-decompose:2.5.0")           // Decompose host
+            implementation("org.fuusio.kide:kide-voyager:2.5.0")             // Voyager host
         }
         commonTest.dependencies {
-            implementation("org.fuusio.kide:kide-test:2.4.0")                     // Presentation testing DSL
-            implementation("org.fuusio.kide:kide-clean-architecture-test:2.4.0")  // Use-case testing DSL
+            implementation("org.fuusio.kide:kide-test:2.5.0")                     // Presentation testing DSL
+            implementation("org.fuusio.kide:kide-clean-architecture-test:2.5.0")  // Use-case testing DSL
         }
     }
 }
@@ -116,11 +116,11 @@ For debug builds only, add the agent-native debug tooling:
 
 ```kotlin
 // e.g. an androidMain / debug source set
-implementation("org.fuusio.kide:kide-devtools:2.4.0")
+implementation("org.fuusio.kide:kide-devtools:2.5.0")
 
 // Add this too if you use kide-clean-architecture and want domain-layer events
 // in the same trace as the UI events that caused them:
-implementation("org.fuusio.kide:kide-clean-architecture-devtools:2.4.0")
+implementation("org.fuusio.kide:kide-clean-architecture-devtools:2.5.0")
 ```
 
 For a single-platform (e.g. Android-only) project, declare them in the regular
@@ -128,8 +128,8 @@ For a single-platform (e.g. Android-only) project, declare them in the regular
 
 ```kotlin
 dependencies {
-    implementation("org.fuusio.kide:kide:2.4.0")
-    testImplementation("org.fuusio.kide:kide-test:2.4.0")
+    implementation("org.fuusio.kide:kide:2.5.0")
+    testImplementation("org.fuusio.kide:kide-test:2.5.0")
 }
 ```
 
@@ -199,7 +199,7 @@ If you use a `libs.versions.toml` catalog, declare a shared version and the arti
 
 ```toml
 [versions]
-kide = "2.4.0"
+kide = "2.5.0"
 
 [libraries]
 kide = { module = "org.fuusio.kide:kide", version.ref = "kide" }
@@ -524,7 +524,32 @@ KideMcpServer.start(context)                             // Android: guarded —
 - **Globally:** `KideMcpServer.start(context, autoAttach = false)` (or `KideDebug.uninstall()` / `UseCaseDebug.uninstall()` at runtime).
 - **By filter:** `KideDebug.install(filter = { it !is GestureCanvasProcessor })`.
 - **Per processor:** implement the `ExcludeFromHooks` marker interface (e.g. `class PinEntryProcessor : PresentationProcessor<...>(...), ExcludeFromHooks`) so sensitive or high-frequency processors opt out inside their own feature module.
+- **Field-level redaction:** pass a `TraceRedactor` to `TraceBuffer(redactor = ...)` or `KideDebug.install(redactor = ...)` (e.g. `TraceRedactor.fields("password", "accessToken", "pin")`) to scrub sensitive fields *before* events enter `TraceBuffer`, live `kide_get_state` snapshots, or exported `TraceTestGenerator` scaffolds. Compose multiple redactors with `+`.
 - **Explicit override:** manual `KideDebug.attach("search", processor, recorder)` still works as before and replaces any auto-attached handle for the same processor without duplicates.
+
+**Field-level redaction (`TraceRedactor`).** Excluding an auth screen with `ExcludeFromHooks`
+helps, but shared state can still carry sensitive fields (`accessToken`, `password`, `pin`, PII)
+into other traced processors. Configure a `TraceRedactor` so values are scrubbed *before*
+entering `TraceBuffer`, live `kide_get_state` / `kide_list_processors` responses, or exported
+`TraceTestGenerator` scaffolds:
+
+```kotlin
+val redactor = TraceRedactor.fields("password", "accessToken", "pin") +
+    TraceRedactor { text -> text.replace(Regex("""Bearer\s+[^,)\s]+"""), "Bearer [REDACTED]") }
+
+// Shared buffer (applies to both Presentation and Domain layers):
+val sharedBuffer = TraceBuffer(redactor = redactor)
+KideDebug.install(sharedBuffer = sharedBuffer)
+UseCaseDebug.install(buffer = sharedBuffer)
+
+// Or per-processor buffers:
+KideDebug.install(redactor = redactor)
+```
+
+`TraceRedactor.fields(...)` is boundary-aware (`"pin"` will not match `"spinning=true"`) and
+tracks balanced `(...)`, `[...]`, and `{...}` delimiters so nested objects and collections are
+redacted intact. If a custom redactor throws, the error is logged and `"[REDACTION_FAILED]"` is
+substituted so unredacted text is never stored.
 
 ```
 adb forward tcp:8765 tcp:8765

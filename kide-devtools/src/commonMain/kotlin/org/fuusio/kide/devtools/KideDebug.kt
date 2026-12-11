@@ -48,9 +48,10 @@ public class DebugHandle internal constructor(
     internal val autoAttached: Boolean = false,
 ) {
     /**
-     * Rendering of the processor's current [ViewState].
+     * Rendering of the processor's current [ViewState], scrubbed with the recorder's
+     * [TraceRedactor] when configured.
      */
-    public fun currentState(): String = stateProvider().toString()
+    public fun currentState(): String = recorder.buffer.redact(stateProvider().toString())
 
     /**
      * `true` if the attached processor has been closed and can no longer process intents.
@@ -162,6 +163,43 @@ public object KideDebug {
         nameProvider: (PresentationProcessor<*, *, *>) -> String = ::defaultProcessorName,
         filter: (PresentationProcessor<*, *, *>) -> Boolean = { true },
     ) {
+        install(
+            sharedBuffer = sharedBuffer,
+            capacity = capacity,
+            maxClosedHandles = maxClosedHandles,
+            nameProvider = nameProvider,
+            filter = filter,
+            redactor = TraceRedactor.None,
+        )
+    }
+
+    /**
+     * Enables zero-boilerplate automatic instrumentation for every [PresentationProcessor]
+     * constructed while installed, scrubbing recorded payloads and [DebugHandle.currentState]
+     * snapshots with [redactor].
+     *
+     * When [sharedBuffer] is `null`, each auto-attached processor gets its own [TraceBuffer]
+     * configured with [capacity] and [redactor]. When [sharedBuffer] is provided, configure
+     * the redactor directly on [sharedBuffer] (`TraceBuffer(redactor = ...)`) so both
+     * presentation and domain (`UseCaseDebug.install(sharedBuffer)`) recorders share the same
+     * redaction policy.
+     *
+     * @param sharedBuffer Optional [TraceBuffer] shared by all auto-attached processors.
+     * @param capacity Maximum events per processor buffer when [sharedBuffer] is `null`.
+     * @param maxClosedHandles Maximum number of closed auto-attached handles retained.
+     * @param nameProvider Derives the base handle name for a processor.
+     * @param filter Predicate deciding whether a given processor should be auto-attached.
+     * @param redactor [TraceRedactor] applied to per-processor buffers when [sharedBuffer] is
+     * `null`.
+     */
+    public fun install(
+        sharedBuffer: TraceBuffer? = null,
+        capacity: Int = FlightRecorder.DEFAULT_CAPACITY,
+        maxClosedHandles: Int = DEFAULT_MAX_CLOSED_HANDLES,
+        nameProvider: (PresentationProcessor<*, *, *>) -> String = ::defaultProcessorName,
+        filter: (PresentationProcessor<*, *, *>) -> Boolean = { true },
+        redactor: TraceRedactor,
+    ) {
         require(maxClosedHandles >= 0) { "maxClosedHandles must be non-negative, was $maxClosedHandles" }
         val hook = AutoAttachHook(
             sharedBuffer = sharedBuffer,
@@ -169,6 +207,7 @@ public object KideDebug {
             maxClosedHandles = maxClosedHandles,
             nameProvider = nameProvider,
             filter = filter,
+            redactor = redactor,
         )
         val previous = installedHookRef.exchange(hook)
         if (previous != null) {
@@ -339,13 +378,14 @@ public object KideDebug {
         private val maxClosedHandles: Int,
         private val nameProvider: (PresentationProcessor<*, *, *>) -> String,
         private val filter: (PresentationProcessor<*, *, *>) -> Boolean,
+        private val redactor: TraceRedactor,
     ) : ProcessorLifecycleHook {
 
         override fun <I : ViewIntent, S : ViewState, E : SideEffect> onCreated(
             processor: PresentationProcessor<I, S, E>,
         ): List<KideInterceptor<I, S, E>> {
             if (!filter(processor)) return emptyList()
-            val buffer = sharedBuffer ?: TraceBuffer(capacity)
+            val buffer = sharedBuffer ?: TraceBuffer(capacity = capacity, redactor = redactor)
             val recorder = FlightRecorder<I, S, E>(buffer)
             attachAuto(nameProvider(processor), processor, recorder)
             return listOf(recorder)

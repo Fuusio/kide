@@ -153,9 +153,14 @@ small (Android transaction limits) — persist inputs, not result lists.
 
 ## DevTools (`kide-devtools`)
 
-- `TraceBuffer(capacity = 500)` — the ordered event log. `events`, `record(...)`,
-  `toJson(limit)`, `clear()`. Several recorders can share one and produce a single stream;
-  kept sorted by `seq` even under concurrent recording.
+- `TraceRedactor` (SAM interface) — scrubs sensitive data from rendered payloads and state
+  snapshots *before* they enter `TraceBuffer`, `DebugHandle.currentState()`, or
+  `TraceTestGenerator` scaffolds. `TraceRedactor.None`, `TraceRedactor.fields(vararg fieldNames, replacement = "[REDACTED]", ignoreCase = true)`
+  (boundary- and balanced-bracket-aware for Kotlin `data class` `toString()`), composable with `+`.
+  Throwing redactors are caught, logged, and replaced with `"[REDACTION_FAILED]"`.
+- `TraceBuffer(capacity = 500)` / `TraceBuffer(capacity = 500, redactor = ...)` — the ordered
+  event log. `events`, `record(...)`, `toJson(limit)`, `clear()`, `redactor`. Several recorders
+  can share one and produce a single stream; kept sorted by `seq` even under concurrent recording.
 - `TraceEvent`: `seq`, `timestamp`, `type`, `payload`, `payloadClass`, `previousState`,
   `correlationId` (groups one interaction; nullable), `source` (`Presentation` / `Domain`).
 - `FlightRecorder<I, S, E>(buffer = TraceBuffer())` — presentation interceptor writing to a
@@ -169,9 +174,12 @@ small (Android transaction limits) — persist inputs, not result lists.
   `ExcludeFromHooks` bypass global hooks. `UseCaseHooks` / `UseCaseLifecycleHook`
   (module `kide-clean-architecture`) is the domain-layer counterpart.
 - `KideDebug.install(sharedBuffer = null, capacity = 500, maxClosedHandles = 16, nameProvider = ::defaultProcessorName, filter = { true })`
-  — installs a `ProcessorLifecycleHook` that auto-attaches a `FlightRecorder` to every
-  matching `PresentationProcessor`, resolves its concrete `ViewIntent` type on JVM/Android,
-  disambiguates live name collisions (`#2`, `#3`), and bounds retained closed handles.
+  (and overload adding `redactor: TraceRedactor`) — installs a `ProcessorLifecycleHook` that
+  auto-attaches a `FlightRecorder` to every matching `PresentationProcessor`, resolves its
+  concrete `ViewIntent` type on JVM/Android, disambiguates live name collisions (`#2`, `#3`),
+  bounds retained closed handles, and applies `redactor` to per-processor buffers and
+  `DebugHandle.currentState()`. When `sharedBuffer` is provided, configure `redactor` on
+  `sharedBuffer` directly (`TraceBuffer(redactor = ...)`) so both layers share it.
   `KideDebug.uninstall()` disables auto-hooking; `KideDebug.isInstalled` reports state.
 - `UseCaseDebug.install(buffer, filter = { true })` / `uninstall()` / `isInstalled`
   (module `kide-clean-architecture-devtools`) — auto-attaches a `UseCaseFlightRecorder(buffer)`

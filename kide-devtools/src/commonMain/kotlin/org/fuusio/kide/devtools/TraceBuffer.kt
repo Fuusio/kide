@@ -16,12 +16,14 @@
  */
 package org.fuusio.kide.devtools
 
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.fuusio.kide.log.KideLog
 
 /**
  * An ordered, capacity-bounded log of [TraceEvent]s: the storage behind a recorded session.
@@ -35,11 +37,32 @@ import kotlinx.serialization.json.Json
  * sorted by [TraceEvent.seq] — see [insertOrdered] for why that is not the same as appending.
  *
  * @param capacity Maximum number of retained events; the oldest are evicted first.
+ * @param redactor Optional [TraceRedactor] applied to `payload` and `previousState` before
+ * events are stored. Defaults to [TraceRedactor.None].
  */
 @OptIn(ExperimentalAtomicApi::class)
 public class TraceBuffer(
     public val capacity: Int = DEFAULT_CAPACITY,
 ) {
+    @Volatile
+    private var _redactor: TraceRedactor = TraceRedactor.None
+
+    /**
+     * The [TraceRedactor] applied to every recorded `payload`, `previousState`, and
+     * [DebugHandle.currentState] snapshot. Defaults to [TraceRedactor.None].
+     */
+    public val redactor: TraceRedactor get() = _redactor
+
+    /**
+     * Creates a [TraceBuffer] retaining at most [capacity] events, scrubbing every recorded
+     * `payload` and `previousState` through [redactor] before storing it.
+     */
+    public constructor(
+        capacity: Int = DEFAULT_CAPACITY,
+        redactor: TraceRedactor,
+    ) : this(capacity) {
+        _redactor = redactor
+    }
     private val nextSeq = AtomicLong(0L)
     private val eventsRef = AtomicReference<List<TraceEvent>>(emptyList())
 
@@ -71,6 +94,9 @@ public class TraceBuffer(
 
     /**
      * Appends an event, assigning it the next sequence number.
+     *
+     * Both [payload] and [previousState] are passed through [redactor] before the [TraceEvent]
+     * is constructed so unredacted values are never retained in memory.
      */
     public fun record(
         type: TraceEventType,
@@ -84,9 +110,9 @@ public class TraceBuffer(
             seq = nextSeq.fetchAndIncrement(),
             timestamp = getEpochMillis(),
             type = type,
-            payload = payload,
+            payload = redact(payload),
             payloadClass = payloadClass,
-            previousState = previousState,
+            previousState = previousState?.let(::redact),
             correlationId = correlationId,
             source = source,
         )
@@ -102,7 +128,21 @@ public class TraceBuffer(
         }
     }
 
+    internal fun redact(text: String): String {
+        if (redactor === TraceRedactor.None) return text
+        return try {
+            redactor.redact(text)
+        } catch (throwable: Throwable) {
+            KideLog.w(TAG, throwable) {
+                "TraceRedactor threw while redacting trace text; substituting failure placeholder"
+            }
+            REDACTION_FAILED_PLACEHOLDER
+        }
+    }
+
     public companion object {
+        private const val TAG = "TraceBuffer"
+        internal const val REDACTION_FAILED_PLACEHOLDER: String = "[REDACTION_FAILED]"
         public const val DEFAULT_CAPACITY: Int = 500
     }
 }

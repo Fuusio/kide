@@ -7,6 +7,29 @@ All notable changes to Kide are documented in this file. The format follows
 The experimental `kide-appstate` module is versioned and released separately and is not
 covered here; see [kide-appstate/CHANGELOG.md](kide-appstate/CHANGELOG.md).
 
+## [2.5.0] - 2026-12-11
+
+Field- and content-level trace redaction in `kide-devtools`, purely additive: no existing
+declaration changes, and code written against 2.4.0 compiles and behaves as before.
+
+### Added
+
+- **`kide-devtools`** — `TraceRedactor` SAM interface (`redact(text: String): String`),
+  `TraceRedactor.None`, `+` composition, and `TraceRedactor.fields(vararg fieldNames, replacement, ignoreCase)` —
+  a zero-reflection KMP scanner that respects field-name boundaries (so `"pin"` will not match
+  `"spinning=true"`) and balanced `(...)` / `[...]` / `{...}` delimiters so nested objects and
+  collections are redacted intact.
+- **`kide-devtools`** — binary-compatible `TraceBuffer(capacity, redactor)` constructor and
+  `TraceBuffer.redactor` property. Both `payload` and `previousState` are scrubbed *before*
+  storing `TraceEvent`, covering retained traces, `toJson()`, `kide_get_trace`,
+  `UseCaseFlightRecorder`, and exported `TraceTestGenerator` regression-test scaffolds.
+  Throwing redactors are caught, logged, and replaced with `"[REDACTION_FAILED]"` rather than
+  recording unredacted text or crashing.
+- **`kide-devtools`** — `DebugHandle.currentState()` scrubs live state snapshots through the
+  recorder's `TraceBuffer` redactor (covering `kide_get_state` and `kide_list_processors`), and
+  a binary-compatible `KideDebug.install(..., redactor)` overload configures per-processor
+  buffers with a redactor.
+
 ## [2.4.0] - 2026-12-09
 
 Zero-boilerplate automatic DevTools instrumentation backed by process-level lifecycle hooks,

@@ -42,6 +42,21 @@ final enum class org.fuusio.kide.devtools/TraceEventType : kotlin/Enum<org.fuusi
     }
 }
 
+abstract fun interface org.fuusio.kide.devtools/TraceRedactor { // org.fuusio.kide.devtools/TraceRedactor|null[0]
+    abstract fun redact(kotlin/String): kotlin/String // org.fuusio.kide.devtools/TraceRedactor.redact|redact(kotlin.String){}[0]
+    open fun plus(org.fuusio.kide.devtools/TraceRedactor): org.fuusio.kide.devtools/TraceRedactor // org.fuusio.kide.devtools/TraceRedactor.plus|plus(org.fuusio.kide.devtools.TraceRedactor){}[0]
+
+    final object Companion { // org.fuusio.kide.devtools/TraceRedactor.Companion|null[0]
+        final const val DEFAULT_REPLACEMENT // org.fuusio.kide.devtools/TraceRedactor.Companion.DEFAULT_REPLACEMENT|{}DEFAULT_REPLACEMENT[0]
+            final fun <get-DEFAULT_REPLACEMENT>(): kotlin/String // org.fuusio.kide.devtools/TraceRedactor.Companion.DEFAULT_REPLACEMENT.<get-DEFAULT_REPLACEMENT>|<get-DEFAULT_REPLACEMENT>(){}[0]
+
+        final val None // org.fuusio.kide.devtools/TraceRedactor.Companion.None|{}None[0]
+            final fun <get-None>(): org.fuusio.kide.devtools/TraceRedactor // org.fuusio.kide.devtools/TraceRedactor.Companion.None.<get-None>|<get-None>(){}[0]
+
+        final fun fields(kotlin/Array<out kotlin/String>..., kotlin/String = ..., kotlin/Boolean = ...): org.fuusio.kide.devtools/TraceRedactor // org.fuusio.kide.devtools/TraceRedactor.Companion.fields|fields(kotlin.Array<out|kotlin.String>...;kotlin.String;kotlin.Boolean){}[0]
+    }
+}
+
 abstract interface org.fuusio.kide.devtools/DevToolsClient { // org.fuusio.kide.devtools/DevToolsClient|null[0]
     abstract fun close() // org.fuusio.kide.devtools/DevToolsClient.close|close(){}[0]
     abstract fun send(kotlin/String) // org.fuusio.kide.devtools/DevToolsClient.send|send(kotlin.String){}[0]
@@ -109,11 +124,14 @@ final class org.fuusio.kide.devtools/IosDevToolsClient : org.fuusio.kide.devtool
 
 final class org.fuusio.kide.devtools/TraceBuffer { // org.fuusio.kide.devtools/TraceBuffer|null[0]
     constructor <init>(kotlin/Int = ...) // org.fuusio.kide.devtools/TraceBuffer.<init>|<init>(kotlin.Int){}[0]
+    constructor <init>(kotlin/Int = ..., org.fuusio.kide.devtools/TraceRedactor) // org.fuusio.kide.devtools/TraceBuffer.<init>|<init>(kotlin.Int;org.fuusio.kide.devtools.TraceRedactor){}[0]
 
     final val capacity // org.fuusio.kide.devtools/TraceBuffer.capacity|{}capacity[0]
         final fun <get-capacity>(): kotlin/Int // org.fuusio.kide.devtools/TraceBuffer.capacity.<get-capacity>|<get-capacity>(){}[0]
     final val events // org.fuusio.kide.devtools/TraceBuffer.events|{}events[0]
         final fun <get-events>(): kotlin.collections/List<org.fuusio.kide.devtools/TraceEvent> // org.fuusio.kide.devtools/TraceBuffer.events.<get-events>|<get-events>(){}[0]
+    final val redactor // org.fuusio.kide.devtools/TraceBuffer.redactor|{}redactor[0]
+        final fun <get-redactor>(): org.fuusio.kide.devtools/TraceRedactor // org.fuusio.kide.devtools/TraceBuffer.redactor.<get-redactor>|<get-redactor>(){}[0]
 
     final fun clear() // org.fuusio.kide.devtools/TraceBuffer.clear|clear(){}[0]
     final fun record(org.fuusio.kide.devtools/TraceEventType, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/Long? = ..., org.fuusio.kide.devtools/TraceEventSource = ...) // org.fuusio.kide.devtools/TraceBuffer.record|record(org.fuusio.kide.devtools.TraceEventType;kotlin.String;kotlin.String?;kotlin.String?;kotlin.Long?;org.fuusio.kide.devtools.TraceEventSource){}[0]
@@ -187,6 +205,7 @@ final object org.fuusio.kide.devtools/KideDebug { // org.fuusio.kide.devtools/Ki
     final fun handle(kotlin/String): org.fuusio.kide.devtools/DebugHandle? // org.fuusio.kide.devtools/KideDebug.handle|handle(kotlin.String){}[0]
     final fun handles(): kotlin.collections/Map<kotlin/String, org.fuusio.kide.devtools/DebugHandle> // org.fuusio.kide.devtools/KideDebug.handles|handles(){}[0]
     final fun install(org.fuusio.kide.devtools/TraceBuffer? = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Function1<org.fuusio.kide.presentation/PresentationProcessor<*, *, *>, kotlin/String> = ..., kotlin/Function1<org.fuusio.kide.presentation/PresentationProcessor<*, *, *>, kotlin/Boolean> = ...) // org.fuusio.kide.devtools/KideDebug.install|install(org.fuusio.kide.devtools.TraceBuffer?;kotlin.Int;kotlin.Int;kotlin.Function1<org.fuusio.kide.presentation.PresentationProcessor<*,*,*>,kotlin.String>;kotlin.Function1<org.fuusio.kide.presentation.PresentationProcessor<*,*,*>,kotlin.Boolean>){}[0]
+    final fun install(org.fuusio.kide.devtools/TraceBuffer? = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Function1<org.fuusio.kide.presentation/PresentationProcessor<*, *, *>, kotlin/String> = ..., kotlin/Function1<org.fuusio.kide.presentation/PresentationProcessor<*, *, *>, kotlin/Boolean> = ..., org.fuusio.kide.devtools/TraceRedactor) // org.fuusio.kide.devtools/KideDebug.install|install(org.fuusio.kide.devtools.TraceBuffer?;kotlin.Int;kotlin.Int;kotlin.Function1<org.fuusio.kide.presentation.PresentationProcessor<*,*,*>,kotlin.String>;kotlin.Function1<org.fuusio.kide.presentation.PresentationProcessor<*,*,*>,kotlin.Boolean>;org.fuusio.kide.devtools.TraceRedactor){}[0]
     final fun uninstall() // org.fuusio.kide.devtools/KideDebug.uninstall|uninstall(){}[0]
     final inline fun <#A1: reified org.fuusio.kide.presentation/ViewIntent, #B1: org.fuusio.kide.presentation/ViewState, #C1: org.fuusio.kide.presentation/SideEffect> attach(kotlin/String, org.fuusio.kide.presentation/PresentationProcessor<#A1, #B1, #C1>, org.fuusio.kide.devtools/FlightRecorder<#A1, #B1, #C1>): org.fuusio.kide.devtools/DebugHandle // org.fuusio.kide.devtools/KideDebug.attach|attach(kotlin.String;org.fuusio.kide.presentation.PresentationProcessor<0:0,0:1,0:2>;org.fuusio.kide.devtools.FlightRecorder<0:0,0:1,0:2>){0§<org.fuusio.kide.presentation.ViewIntent>;1§<org.fuusio.kide.presentation.ViewState>;2§<org.fuusio.kide.presentation.SideEffect>}[0]
 }

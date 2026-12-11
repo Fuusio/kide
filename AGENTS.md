@@ -21,7 +21,7 @@ loop that must never die.
 | `kide-clean-architecture` | domain/adapter/framework layer vocabulary | |
 | `kide-test`, `kide-clean-architecture-test` | Turbine-based testing DSLs for `PresentationProcessor` / `UseCaseProcessor` | published test artifacts |
 | `kide-koin` | Koin DI helpers | |
-| `kide-devtools` | TraceBuffer, FlightRecorder, `KideDebug` auto-attachment, MCP agent port, console streaming | server code in `src/jvmShared` (shared jvm+android source set) |
+| `kide-devtools` | TraceBuffer, TraceRedactor, FlightRecorder, `KideDebug` auto-attachment, MCP agent port, console streaming | server code in `src/jvmShared` (shared jvm+android source set) |
 | `kide-clean-architecture-devtools` | `UseCaseFlightRecorder` & `UseCaseDebug` — domain events into a shared `TraceBuffer` | bridges two optional modules, which is why it is its own artifact |
 | `kide-decompose`, `kide-voyager` | host adapters | |
 | `kide-clean-architecture-appstate` | `UseCaseProcessor.mirrorTo(StateStore, …)` | **experimental**, released with `kide-appstate` under the same version and tag (keep the two `VERSION_NAME`s equal); bridges two optional modules. Changelog: `kide-appstate/CHANGELOG.md` |
@@ -108,6 +108,9 @@ a public API change without regenerated dumps fails the build.
     fields are uninitialized during superclass `init`). `KideMcpServer.start` enables
     `KideDebug.install()` by default (`autoAttach = true`) unless a custom `KideDebug.install`
     is already active or `autoAttach = false` is passed, and uninstalls its own hook on `stop()`.
+    Field-level redaction (`TraceRedactor`) runs inside `TraceBuffer.record` and
+    `DebugHandle.currentState`; if a redactor throws, it must log and substitute
+    `"[REDACTION_FAILED]"` rather than recording unredacted text or crashing.
 
 ## Debugging the sample app
 
