@@ -105,11 +105,17 @@ private class ScreenProcessor(
         }
 }
 
-private fun wire(): Triple<ScreenProcessor, ProjectsUseCase, TraceBuffer> {
+private class WiredSession(
+    val screen: ScreenProcessor,
+    val useCase: ProjectsUseCase,
+    val buffer: TraceBuffer,
+)
+
+private fun wire(): WiredSession {
     val buffer = TraceBuffer()
     val projects = ProjectsUseCase(UseCaseFlightRecorder(buffer))
     val screen = ScreenProcessor(projects, FlightRecorder(buffer))
-    return Triple(screen, projects, buffer)
+    return WiredSession(screen = screen, useCase = projects, buffer = buffer)
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -123,7 +129,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
     describe("a shared TraceBuffer across both layers") {
 
         it("interleaves presentation and domain events into one sequence") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveProject)
 
@@ -138,7 +144,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
         }
 
         it("gives every event of one interaction the same correlation id") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveProject)
 
@@ -146,7 +152,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
         }
 
         it("keeps one continuous sequence across the layers") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveProject)
 
@@ -155,7 +161,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
         }
 
         it("records the domain state change with its previous value for diffing") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveProject)
 
@@ -169,7 +175,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
         // A domain failure surfaces twice by design — what failed, and what it interrupted.
         // Both are worth having, and both carry the same correlation id.
         it("records a domain failure from both layers under one correlation id") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveFailing)
 
@@ -195,7 +201,7 @@ class UseCaseFlightRecorderTest : DescribeSpec({
         }
 
         it("separates interactions by correlation id") {
-            val (screen, _, buffer) = wire()
+            (val screen, val buffer) = wire()
 
             screen.dispatch(ScreenIntent.SaveProject)
             screen.dispatch(ScreenIntent.SaveProject)

@@ -185,7 +185,7 @@ class PresentationProcessorConcurrencyTest : DescribeSpec({
                     // Events originate on many threads, so their recorded order is arbitrary;
                     // the multiset of transitions is not.
                     recorder.transitions.size shouldBe count
-                    recorder.transitions.map { (_, new) -> new }.toSet() shouldBe (1..count).toSet()
+                    recorder.transitions.map { [_, new] -> new }.toSet() shouldBe (1..count).toSet()
                 }
             }
 
@@ -196,7 +196,7 @@ class PresentationProcessorConcurrencyTest : DescribeSpec({
                     dispatch(ConcurrentIntent.AsyncIncrement, count)
                     awaitSettled(count)
 
-                    val malformed = recorder.transitions.filter { (old, new) -> new != old + 1 }
+                    val malformed = recorder.transitions.filter { [old, new] -> new != old + 1 }
                     malformed shouldBe emptyList()
                 }
             }

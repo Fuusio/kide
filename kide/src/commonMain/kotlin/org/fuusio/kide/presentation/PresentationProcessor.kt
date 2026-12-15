@@ -24,13 +24,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import org.fuusio.kide.log.logD
 import org.fuusio.kide.log.logE
 import org.fuusio.kide.log.logW
@@ -78,14 +78,14 @@ import kotlin.reflect.KClass
  *   intent that started the action.
  * - **Observed flows live as long as the processor:** [observe] collects a [Flow] into the
  *   state in [processorScope] under a key, so a repository or clipboard flow is subscribed
- *   once, replaced when the key is reused, and cancelled by [close].
+ *   once, replaced when the key is reused, and canceled by [close].
  *
  * ### Threading
  * **[processorScope] must be confined to a single thread.** The default
  * ([defaultProcessorScope]) satisfies this with `Dispatchers.Main.immediate`; tests typically
  * substitute a single-threaded test dispatcher. The intent loop and the processor's internal
  * bookkeeping — the keyed-cancellation job registry and the component-processor registry — are
- * unsynchronised and rely on this. A multi-threaded scope (`Dispatchers.Default`, an arbitrary
+ * un-synchronized and rely on this. A multithreaded scope (`Dispatchers.Default`, an arbitrary
  * thread pool) is unsupported and can corrupt that bookkeeping.
  *
  * This constrains where the processor's *own* machinery runs, not where your work runs.
@@ -278,7 +278,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
      * @param effect The [SideEffect] to emit.
      */
     protected suspend fun emit(effect: E) {
-        sendSideEffect(effect, coroutineContext[TraceContext])
+        sendSideEffect(effect, currentCoroutineContext()[TraceContext])
     }
 
     /**
@@ -590,6 +590,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
      * @return The [Job] collecting [flow]; completed when the flow completes or the
      * observation is replaced, stopped or the processor closed.
      */
+    @IgnorableReturnValue
     protected fun <T> observe(
         key: String,
         flow: Flow<T>,
@@ -627,6 +628,7 @@ public abstract class PresentationProcessor<I : ViewIntent, S : ViewState, E : S
      *
      * @return `true` if a live observation was cancelled, `false` if there was none.
      */
+    @IgnorableReturnValue
     protected fun stopObserving(key: String): Boolean {
         val job = observations.remove(key) ?: return false
         val wasActive = job.isActive

@@ -7,6 +7,27 @@ All notable changes to Kide are documented in this file. The format follows
 The experimental `kide-appstate` module is versioned and released separately and is not
 covered here; see [kide-appstate/CHANGELOG.md](kide-appstate/CHANGELOG.md).
 
+## [2.5.1] - 2026-12-15
+
+Adopts Kotlin 2.5.0's stable unused return value checker and name-based destructuring across
+the library. No ABI changes: all Android, JVM, and KLIB ABI dumps are unchanged, and code
+written against 2.5.0 compiles and behaves as before.
+
+### Changed
+
+- **Unused return value checker (`full` mode)** — Enabled `-Xreturn-value-checker=full` on
+  all library modules so consumers compiling with Kotlin 2.5+ (default `check` mode) receive
+  compiler warnings if they accidentally discard a return value from Kide APIs (such as
+  calling `reduce { … }`, `sideEffect { … }`, `useCase { … }`, `async { … }`, or
+  `composite(…)` without returning the `Action` from `map()`).
+- **`@IgnorableReturnValue` annotations** — Annotated side-effecting APIs whose return values
+  are legitimately optional (`PresentationProcessor.observe`,
+  `PresentationProcessor.stopObserving`, `KideDebug.attach`, `KideMcpServer.start`, and
+  `UseCaseProcessor.mirrorTo`) so valid call sites produce zero warnings.
+- **Name-based & explicit positional destructuring** — Updated internal library and test
+  destructuring declarations to Kotlin 2.5.0's `(val a, val b)` name-based and `[a, b]`
+  explicit positional syntax, and explicit `val _ = …` discards in tests.
+
 ## [2.5.0] - 2026-12-11
 
 Field- and content-level trace redaction in `kide-devtools`, purely additive: no existing

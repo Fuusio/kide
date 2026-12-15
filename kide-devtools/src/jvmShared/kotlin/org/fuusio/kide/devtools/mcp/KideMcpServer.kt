@@ -110,6 +110,7 @@ public object KideMcpServer {
      * @return `true` if the port is now listening (or already was), `false` if it could not
      * be bound. A `false` return leaves the application fully functional, just undebuggable.
      */
+    @IgnorableReturnValue
     public fun start(port: Int = 8765): Boolean = start(port = port, autoAttach = true)
 
     /**
@@ -135,6 +136,7 @@ public object KideMcpServer {
      * @return `true` if the port is now listening (or already was), `false` if it could not
      * be bound. A `false` return leaves the application fully functional, just undebuggable.
      */
+    @IgnorableReturnValue
     public fun start(port: Int = 8765, autoAttach: Boolean): Boolean {
         if (serverSocket != null) return true
         val socket = try {
@@ -218,12 +220,17 @@ public object KideMcpServer {
 
     // ── HTTP layer ─────────────────────────────────────────────────────────────
 
+    private class HttpHead(
+        val requestLine: String,
+        val headers: Map<String, String>,
+    )
+
     private fun handleConnection(client: Socket) {
         try {
             val input = client.getInputStream()
             val output = client.getOutputStream()
             val head = readHead(input) ?: return
-            val (requestLine, headers) = head
+            (val requestLine, val headers) = head
             val method = requestLine.substringBefore(' ').uppercase()
             when (method) {
                 "POST" -> {
@@ -240,7 +247,7 @@ public object KideMcpServer {
         }
     }
 
-    private fun readHead(input: InputStream): Pair<String, Map<String, String>>? {
+    private fun readHead(input: InputStream): HttpHead? {
         val head = StringBuilder()
         while (!head.endsWith("\r\n\r\n")) {
             val byte = input.read()
@@ -253,7 +260,7 @@ public object KideMcpServer {
             val index = line.indexOf(':')
             if (index > 0) line.substring(0, index).trim().lowercase() to line.substring(index + 1).trim() else null
         }.toMap()
-        return lines.first() to headers
+        return HttpHead(requestLine = lines.first(), headers = headers)
     }
 
     private fun readBody(input: InputStream, length: Int): String {

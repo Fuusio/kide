@@ -38,6 +38,7 @@ import org.fuusio.kide.log.KideLog
  * @return `true` if the port is listening, `false` if the application is not debuggable or
  * the port could not be bound.
  */
+@IgnorableReturnValue
 public fun KideMcpServer.start(context: Context, port: Int = 8765): Boolean =
     start(context = context, port = port, autoAttach = true)
 
@@ -55,6 +56,7 @@ public fun KideMcpServer.start(context: Context, port: Int = 8765): Boolean =
  * @return `true` if the port is listening, `false` if the application is not debuggable or
  * the port could not be bound.
  */
+@IgnorableReturnValue
 public fun KideMcpServer.start(
     context: Context,
     port: Int = 8765,

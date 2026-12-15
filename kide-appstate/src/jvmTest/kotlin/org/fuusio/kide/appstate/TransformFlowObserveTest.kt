@@ -61,9 +61,9 @@ class TransformFlowObserveTest : DescribeSpec({
             val transitions = recorder.transitions.toList()
             // Trace fidelity: nothing reported that changed nothing, no gaps, and the
             // trace ends on the state the processor actually holds.
-            transitions.all { (old, new) -> old != new } shouldBe true
+            transitions.all { [old, new] -> old != new } shouldBe true
             transitions.first().first shouldBe TestState()
-            transitions.zipWithNext().all { (a, b) -> a.second == b.first } shouldBe true
+            transitions.zipWithNext().all { [a, b] -> a.second == b.first } shouldBe true
             transitions.last().second shouldBe processor.state
             processor.close()
         }

@@ -184,7 +184,7 @@ class NavKeyWrapperSerializerTest : DescribeSpec({
                     NavKeyWrapper(ArgsNavKey(projectId = "project-42")),
                 )
 
-                val logs = captureLogs { json.decodeFromString(NavKeyWrapperSerializer, encoded) }
+                val logs = captureLogs { val _ = json.decodeFromString(NavKeyWrapperSerializer, encoded) }
 
                 logs.any { "restoreArgs" in it } shouldBe false
             }
@@ -196,7 +196,7 @@ class NavKeyWrapperSerializerTest : DescribeSpec({
                     NavKeyWrapper(PlainNavKey("ser_plain_silent")),
                 )
 
-                val logs = captureLogs { json.decodeFromString(NavKeyWrapperSerializer, encoded) }
+                val logs = captureLogs { val _ = json.decodeFromString(NavKeyWrapperSerializer, encoded) }
 
                 logs.any { "restoreArgs" in it } shouldBe false
             }

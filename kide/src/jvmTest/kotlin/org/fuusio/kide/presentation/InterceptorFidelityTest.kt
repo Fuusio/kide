@@ -152,11 +152,16 @@ private class FidelityProcessor(
         }
 }
 
-private fun processorWithRecorder(): Pair<FidelityProcessor, RecordingInterceptor> {
+private class ProcessorFixture(
+    val processor: FidelityProcessor,
+    val recorder: RecordingInterceptor,
+)
+
+private fun processorWithRecorder(): ProcessorFixture {
     val interceptor = RecordingInterceptor()
     val processor = FidelityProcessor(interceptor)
     interceptor.processor = processor
-    return processor to interceptor
+    return ProcessorFixture(processor = processor, recorder = interceptor)
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -174,7 +179,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("the full callback sequence") {
 
             it("records intent, mapping, execution and state change for a synchronous reduction") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
 
@@ -187,7 +192,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("records the same sequence for an asynchronous reduction") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.AsyncIncrement)
 
@@ -200,7 +205,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("orders a side effect after the reduction it was composed with") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncThenEffect)
 
@@ -223,7 +228,7 @@ class InterceptorFidelityTest : DescribeSpec({
             // results, error handling, the reduce that clears isLoading — was missing from the
             // recorded trace.
             it("are reported to interceptors") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.AsyncIncrement)
 
@@ -233,7 +238,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("are reported once per reduce call within a single async action") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.AsyncTwoStep)
 
@@ -245,7 +250,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("are interleaved with synchronous reductions in execution order") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.dispatch(FidelityIntent.AsyncIncrement)
@@ -259,7 +264,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("reports the reduction that happened before an async action threw") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ThrowInAsyncAfterReduce)
 
@@ -273,7 +278,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("reductions that change nothing") {
 
             it("are not reported when the reducer returns the receiver itself") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ReduceToSameInstance)
 
@@ -281,7 +286,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("are not reported when the reducer returns an equal copy") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ReduceToEqualCopy)
 
@@ -289,7 +294,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("still record the intent and the action that ran") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ReduceToEqualCopy)
 
@@ -301,7 +306,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("do not suppress a later real change") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ReduceToEqualCopy)
                 processor.dispatch(FidelityIntent.SyncIncrement)
@@ -316,7 +321,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("notification timing") {
 
             it("publishes the new state before notifying interceptors") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.dispatch(FidelityIntent.AsyncIncrement)
@@ -333,7 +338,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("trace context") {
 
             it("gives every callback for one intent the same correlation id") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
 
@@ -341,7 +346,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("gives each intent its own correlation id, in processing order") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.dispatch(FidelityIntent.SyncIncrement)
@@ -355,36 +360,36 @@ class InterceptorFidelityTest : DescribeSpec({
             // by hand: an AsyncAction runs in its own coroutine, launched from the loop, and its
             // reductions must still be attributable to the intent that started it.
             it("carries the originating intent's id into asynchronous reductions") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.dispatch(FidelityIntent.AsyncTwoStep)
 
                 val asyncStateChanges = recorder.events
                     .zip(recorder.contexts)
-                    .filter { (event, _) -> event is Recorded.StateChanged }
+                    .filter { [event, _] -> event is Recorded.StateChanged }
                     .drop(1) // the synchronous one from the first intent
-                    .map { (_, context) -> context?.correlationId }
+                    .map { [_, context] -> context?.correlationId }
 
                 asyncStateChanges shouldContainExactly listOf(1L, 1L)
             }
 
             it("attributes an error to the intent that caused it") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.dispatch(FidelityIntent.ThrowInReducer)
 
                 val failureContext = recorder.events
                     .zip(recorder.contexts)
-                    .last { (event, _) -> event is Recorded.Failed }
+                    .last { [event, _] -> event is Recorded.Failed }
                     .second
 
                 failureContext?.correlationId shouldBe 1L
             }
 
             it("never reports a null context for an intent the loop processed") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncThenEffect)
                 processor.dispatch(FidelityIntent.AsyncIncrement)
@@ -400,7 +405,7 @@ class InterceptorFidelityTest : DescribeSpec({
             // listening yet" must still count as delivered — this guards the success path
             // against that check being read as "no collector, no report".
             it("are reported when buffered with no collector attached") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.SyncThenEffect)
 
@@ -413,7 +418,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("a closed processor") {
 
             it("ignores dispatched intents") {
-                val (processor, _) = processorWithRecorder()
+                (val processor) = processorWithRecorder()
                 processor.dispatch(FidelityIntent.SyncIncrement)
                 processor.close()
 
@@ -427,7 +432,7 @@ class InterceptorFidelityTest : DescribeSpec({
             // trace with no mapping, no state change and no effect after it — indistinguishable
             // from a map() that returned null, or from a loop that had stalled.
             it("does not report ignored intents to interceptors") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
                 processor.close()
 
                 processor.dispatch(FidelityIntent.SyncIncrement)
@@ -436,7 +441,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("exposes isClosed") {
-                val (processor, _) = processorWithRecorder()
+                (val processor) = processorWithRecorder()
 
                 processor.isClosed shouldBe false
                 processor.close()
@@ -444,7 +449,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("can be closed more than once") {
-                val (processor, _) = processorWithRecorder()
+                (val processor) = processorWithRecorder()
 
                 processor.close()
                 processor.close()
@@ -456,7 +461,7 @@ class InterceptorFidelityTest : DescribeSpec({
         describe("a throwing reducer") {
 
             it("reports the error and no state change") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ThrowInReducer)
 
@@ -466,7 +471,7 @@ class InterceptorFidelityTest : DescribeSpec({
             }
 
             it("leaves the intent loop able to process the next intent") {
-                val (processor, recorder) = processorWithRecorder()
+                (val processor, val recorder) = processorWithRecorder()
 
                 processor.dispatch(FidelityIntent.ThrowInReducer)
                 processor.dispatch(FidelityIntent.SyncIncrement)

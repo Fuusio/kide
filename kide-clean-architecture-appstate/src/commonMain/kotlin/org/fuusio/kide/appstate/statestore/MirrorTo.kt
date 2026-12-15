@@ -66,6 +66,7 @@ import org.fuusio.kide.log.logW
  * @return The [Job] running the mirror.
  */
 @ExperimentalKideAppStateApi
+@IgnorableReturnValue
 public fun <S : State> UseCaseProcessor<S, *>.mirrorTo(
     stateStore: StateStore,
     key: StateStoreKey<S>,
@@ -126,6 +127,7 @@ public fun <S : State> UseCaseProcessor<S, *>.mirrorTo(
  * @return The [Job] running the mirror.
  */
 @ExperimentalKideAppStateApi
+@IgnorableReturnValue
 public fun <S : State, I : UseCaseIntent<S>> UseCaseProcessor<S, I>.mirrorTo(
     stateStore: StateStore,
     key: StateStoreKey<S>,

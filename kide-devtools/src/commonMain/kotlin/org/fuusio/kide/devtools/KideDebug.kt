@@ -260,6 +260,7 @@ public object KideDebug {
      *
      * @return The registered [DebugHandle].
      */
+    @IgnorableReturnValue
     public inline fun <reified I : ViewIntent, S : ViewState, E : SideEffect> attach(
         name: String,
         processor: PresentationProcessor<I, S, E>,
@@ -275,6 +276,7 @@ public object KideDebug {
     )
 
     @PublishedApi
+    @IgnorableReturnValue
     internal fun <I : ViewIntent, S : ViewState, E : SideEffect> attachInternal(
         name: String,
         processor: PresentationProcessor<I, S, E>,
@@ -305,6 +307,7 @@ public object KideDebug {
         return handle
     }
 
+    @IgnorableReturnValue
     internal fun <I : ViewIntent, S : ViewState, E : SideEffect> attachAuto(
         baseName: String,
         processor: PresentationProcessor<I, S, E>,
@@ -359,7 +362,7 @@ public object KideDebug {
                 current.filterValues { !(it.autoAttached && it.processorIdentity === closedProcessor) }
             } else {
                 val closedAutoKeys = current.entries
-                    .filter { (_, handle) -> handle.autoAttached && handle.isClosed }
+                    .filter { [_, handle] -> handle.autoAttached && handle.isClosed }
                     .map { it.key }
                 val excess = closedAutoKeys.size - maxClosedHandles
                 if (excess <= 0) {
